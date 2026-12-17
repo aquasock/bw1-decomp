@@ -7,3 +7,5 @@ LHPoint  TempleRoom::HandPos;
 bool32_t TempleRoom::RotateNameScrolls;
 
 void TempleRoom::PreToolTipProcess() {}
+
+void TempleRoom::InitEngine() {}
