@@ -556,11 +556,15 @@ if config.version == "BW1W100":
         "_piGetBasicUserInfoCallback",
     ]
     # The other way round in LHLogR.dll: ehvecdtr.obj's ArrayUnwindFilter folded onto frame.obj's.
-    config.icf_static_folds["LHLog"] = ["?ArrayUnwindFilter@@YAHPAU_EXCEPTION_POINTERS@@@Z"]
-# MSVC 7.0's LHGenLog and LHVersion compile a static LHLogDebugBreak copy as a COMDAT; the
-# shipped link folded it onto LogUtils' copy at 0x10008D00 (the 1.00/1.10 symbols name it as
-# an alias label, not a function, so this fold is only needed for 1.20/1.30).
-if config.version in ("BW1W120", "BW1W130"):
+    config.icf_static_folds["LHLog"] = [
+        "?ArrayUnwindFilter@@YAHPAU_EXCEPTION_POINTERS@@@Z",
+        "?LHLogDebugBreak@@YAXXZ",
+    ]
+# LHGenLog and LHVersion compile their own static LHLogDebugBreak copy (LHLogMacros.h) as a
+# COMDAT; link.exe's ICF folded every copy onto one image copy: LogUtils' function in 1.20/1.30
+# and the DebugBreak import thunk in 1.00/1.10/Creature Isle. symbols.txt names that copy
+# `?LHLogDebugBreak@@YAXXZ` as a function, so the static copies fold onto it in every version.
+if config.version in ("BW1W110", "BW1W120", "BW1W130", "BW1WCI"):
     config.icf_static_folds["LHLog"] = ["?LHLogDebugBreak@@YAXXZ"]
 if config.version == "BW1WCI":
     config.icf_links.append("LHAudio")
@@ -649,9 +653,13 @@ config.extra_compilers = {icc_version: ("icc", "main")}
 # LHLogR.dll was rebuilt for 1.20 with Visual Studio .NET 2002: its Rich header
 # lists 18 C++ objects from cl 13.00.9466 (Utc13_CPP), where 1.00 and 1.10 used
 # VC6 SP4 (Utc12_CPP 8799) like the rest of the game. 1.30 ships the same DLL,
-# Creature Isle the 1.10 one.
+# Creature Isle the 1.10 one, so its LHLog units build with 6.4 too.
 msvc70_version = "MSVC/7.0"
-lhlog_compiler_version = msvc70_version if config.version in ("BW1W120", "BW1W130") else config.linker_version
+lhlog_compiler_version = (
+    msvc70_version
+    if config.version in ("BW1W120", "BW1W130")
+    else ("MSVC/6.4" if config.version == "BW1WCI" else config.linker_version)
+)
 if lhlog_compiler_version == msvc70_version:
     config.extra_compilers[msvc70_version] = ("compilers_msvc70", "release")
 # The released Lionhead headers (Libs\LHALL\RELEASED\Headers): the game and the other libraries
@@ -2253,7 +2261,7 @@ config.libs = [
             Object(Matching, "Lionhead/LHLog/ver4.0/LHGenLog.cpp", pch=lhlog_pch, reorder_sections=True),
             Object(Matching, "Lionhead/LHLog/ver4.0/LHLogProps.cpp", pch=lhlog_pch),
             Object(Matching, "Lionhead/LHLog/ver4.0/LHVersion.cpp", pch=lhlog_pch, reorder_sections=True),
-            Object(Matching, "Lionhead/LHLog/ver4.0/LogUtils.cpp", pch=lhlog_pch),
+            Object(NonMatching, "Lionhead/LHLog/ver4.0/LogUtils.cpp", pch=lhlog_pch),
             # libcmt_lhlog: SP4's libcmt in 1.00 and 1.10, Visual Studio .NET 2002's in 1.20.
             LibObject(Matching, "libcmt_lhlog", "build\\intel\\mt_obj\\new.obj", module="LHLog", progress_category="sdk"),
             LibObject(Matching, "libcmt_lhlog", "build\\intel\\mt_obj\\fclose.obj", module="LHLog", progress_category="sdk"),

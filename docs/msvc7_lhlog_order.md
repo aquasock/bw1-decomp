@@ -23,24 +23,36 @@ Two details matter:
   `pad_00_100140A8_text`) are the linker's 0xCC fill between separately aligned
   compiled `.text$x` COMDAT sections, not bytes the compiler emitted in a source
   function. No pad source is needed.
-- `LHLogMacros.h` defines a static `LHLogDebugBreak`. MSVC 7.0 emits a COMDAT copy
-  in LHVersion (a 16-byte section); the original link folded it onto LogUtils' copy
-  at `0x10008D00`. `configure.py` lists `?LHLogDebugBreak@@YAXXZ` in
-  `config.icf_static_folds["LHLog"]` for 1.20/1.30 so the fold step removes that
-  duplicate before the reorder. The 1.00/1.10 symbols name `LHLogDebugBreak` as an
-  alias label instead, so that fold is not applied to them.
+- `LHLogMacros.h` defines a static `LHLogDebugBreak`. Every unit that uses a log macro
+  emits a COMDAT copy; link.exe's `/OPT:ICF` folded all copies onto one image copy
+  (LogUtils' function at `0x10008D00` in 1.20/1.30). `configure.py` lists
+  `?LHLogDebugBreak@@YAXXZ` in `config.icf_static_folds["LHLog"]` so the fold step
+  removes the duplicates before the reorder.
 
 With both changes, `LHGenLog` and `LHVersion` are `Matching` in `configure.py`, and
 `ninja build/BW1W120/ok` and `ninja build/BW1W130/ok` both report `16 files OK`
 (LHLog.dll SHA-1 `3c42f20350da2c54eb1ba0a61829b94d9883669a` for 1.20).
-The 1.00/1.10/Creature Isle builds were not testable here because their original
-DLLs are not in `orig/`.
+
+The 1.00/1.10/Creature Isle builds use VC6 SP4 and resolve the same statics to the
+DebugBreak import thunk; their `symbols.txt` files now name that copy `?LHLogDebugBreak@@YAXXZ`
+as a function and fold the per-unit copies onto it too. `BW1W100` needed `fn_`/`lbl_`
+initializer and filter-helper names filled in, and Creature Isle's LHLog config synced to
+1.10's (the DLL is 1.10's, hash `34419383df8eafc4c4a755cb84da38e64b598f80`) and built with
+MSVC/6.4; with those fixes `ninja` reproduces the original `LHLogR.dll` hashes for 1.00,
+1.10 and Creature Isle as well.
 
 ## LogUtils
 
 After LHGenLog and LHVersion, `LogUtils.cpp` was the last NonMatching LHLog unit. Its
 `RegistryRetrieveVal` differed only in register allocation: MSVC 7.0 kept `bufferSize` in
 `ebx` across the loop, saved `ebx` at function entry and swapped the `bufferSize`/`index`
-stack slots. Declaring `bufferSize` as `volatile unsigned long` reproduces the target
+stack slots. Declaring `bufferSize` as `volatile unsigned long` reproduces the 1.20/1.30
 object's code exactly (the loop reloads it from its stack slot and `ebx` is saved after the
-early return), so `LogUtils` is now `Matching` in both BW1W120 and BW1W130.
+early return).
+
+It does not reproduce 1.00/1.10/Creature Isle: those MSVC 6.4 builds put the initial volatile
+store after the assertion `cmp`, and reload `bufferSize` before the `add esp,4` after
+`delete[] largeBuffer` (23 bytes of instruction scheduling in `RegistryRetrieveVal`, with the
+same function bytes in all three). Because `Matching` requires all five versions to link
+byte-identical, `LogUtils.cpp` stays `NonMatching`. With it linked from the split object, the
+1.00, 1.10 and Creature Isle `LHLogR.dll` hashes match their originals.

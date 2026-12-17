@@ -247,3 +247,41 @@ Verify the 1.00, 1.10 and Creature Isle builds for the LogUtils volatile change 
 - User Test: N/A
 
 ---
+
+## 9 COMMIT Unreleased 2026-12-17T12:16:40-07:00
+
+#### Coming From:
+
+Unreleased 3170eb02
+
+#### Purpose:
+
+Verify the LHLog Matching flips against the 1.00, 1.10 and Creature Isle targets and fix the cross-version build breakage that the 1.20/1.30-only verification had left.
+
+#### Outcome:
+
+Recovered the original LHLogR.dll files for 1.00 (retail ISO, SHA-1 30a92037f5b0df604e5fa63aedb4633a6fcdb226) and 1.10/Creature Isle (1.1 patch, SHA-1 34419383df8eafc4c4a755cb84da38e64b598f80, identical in both), matching config/*/build.sha1. Rebuilding the LHLog module from source with VC6 SP4 showed that LHAssert, LHGenLog and LHVersion match in 1.00/1.10/Creature Isle after: naming `?LHLogDebugBreak@@YAXXZ` as the function at the DebugBreak thunk address and its old `_DebugBreak`/`fn_0x10009a90` name as the alias, so the LHLogDebugBreak static fold resolves; filling the 1.00 initializer and helper placeholder names (`_$E_10002680`..`_$E_100026C0`, `?GetFilterToken@@YAPADPAD0@Z`, `?ContainsText@@YAHPAD0@Z`); syncing the Creature Isle LHLog symbols/splits to 1.10's (same DLL); applying the `?LHLogDebugBreak@@YAXXZ` static fold to 1.10/1.00/Creature Isle; and building Creature Isle LHLog with MSVC/6.4 rather than the game's MSVC/6.5. LogUtils was the exception: the `volatile unsigned long bufferSize` form matches 1.20/1.30 exactly, but the MSVC 6.4 1.00/1.10/Creature Isle target still differs by 23 bytes in two instruction schedule swaps in RegistryRetrieveVal, so LogUtils was set back to NonMatching (Matching requires all five versions byte-identical). Verified reconstructed LHLogDLL hashes against the original LHLogR.dll for 1.00, 1.10 and Creature Isle, and re-ran ninja build/BW1W120/ok and build/BW1W130/ok (16 files OK each). The core-syntax audit re-read .ai/core.md and .ai/core-syntax.md, inspected the complete .ai/ diff, confirmed .ai/core.md was unchanged, validated entry 9's six sections, Status values and trailing ---, and confirmed the log has 9 of 100 entries.
+
+#### Next Steps:
+
+Find the source/compiler cause of the 23-byte MSVC 6.4 RegistryRetrieveVal instruction-schedule difference so LogUtils can become Matching in all five versions, and run full BW1W100/BW1W110/BW1WCI builds when their remaining original files are present.
+
+#### Files Modified:
+
+- .ai/core-log.md
+- .ai/core-reference.md
+- config/BW1W100/LHLog/symbols.txt
+- config/BW1W110/LHLog/symbols.txt
+- config/BW1WCI/LHLog/symbols.txt
+- config/BW1WCI/LHLog/splits.txt
+- configure.py
+- docs/msvc6_pch.md
+- docs/msvc7_lhlog_order.md
+
+#### Status:
+
+- Build: PASS
+- Deployment: N/A
+- User Test: N/A
+
+---
