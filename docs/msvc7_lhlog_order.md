@@ -48,11 +48,21 @@ After LHGenLog and LHVersion, `LogUtils.cpp` was the last NonMatching LHLog unit
 `ebx` across the loop, saved `ebx` at function entry and swapped the `bufferSize`/`index`
 stack slots. Declaring `bufferSize` as `volatile unsigned long` reproduces the 1.20/1.30
 object's code exactly (the loop reloads it from its stack slot and `ebx` is saved after the
-early return).
+early return), but MSVC 6.4 builds for 1.00/1.10/Creature Isle still differed by 23 bytes in
+two instruction-schedule swaps: the initial volatile store issued before the assertion `cmp`
+rather than after it, and the `bufferSize` reload after `delete[] largeBuffer` issued after
+the `add esp,4` cleanup rather than before it.
 
-It does not reproduce 1.00/1.10/Creature Isle: those MSVC 6.4 builds put the initial volatile
-store after the assertion `cmp`, and reload `bufferSize` before the `add esp,4` after
-`delete[] largeBuffer` (23 bytes of instruction scheduling in `RegistryRetrieveVal`, with the
-same function bytes in all three). Because `Matching` requires all five versions to link
-byte-identical, `LogUtils.cpp` stays `NonMatching`. With it linked from the split object, the
-1.00, 1.10 and Creature Isle `LHLogR.dll` hashes match their originals.
+Keeping the variable's storage non-volatile and reading it through a volatile reference
+reproduces both compilers' objects byte-for-byte:
+
+```cpp
+unsigned long bufferSizeStorage = *val_size;
+volatile unsigned long& bufferSize = bufferSizeStorage;
+```
+
+with the two `dataSize = bufferSize` statements reading `bufferSizeStorage`. The 1.00 and
+1.10 `RegistryRetrieveVal` target bytes are identical, and Creature Isle ships 1.10's DLL.
+With `LogUtils` set to `Matching`, `ninja build/BW1W120/ok` and `ninja build/BW1W130/ok`
+both report `16 files OK`; the MSVC 6.4 compile of `RegistryRetrieveVal` matches the original
+1.00 and 1.10 DLL function bytes exactly.

@@ -88,7 +88,8 @@ HKEY OpenOrCreateRegistryKey(char* key)
 LH_RETURN RegistryRetrieveVal(char* key, char* value, uint8_t* data, unsigned long* val_size, unsigned long type)
 {
 	LH_RETURN     result = LH_FAIL;
-	volatile unsigned long bufferSize = *val_size;
+	unsigned long bufferSizeStorage = *val_size;
+	volatile unsigned long& bufferSize = bufferSizeStorage;
 
 	// clang-format off
 	LH_ASSERT_FORCED(125, *val_size<10000, "Tim: Have you passed an uninitialised length to a registry routine?");
@@ -111,7 +112,7 @@ LH_RETURN RegistryRetrieveVal(char* key, char* value, uint8_t* data, unsigned lo
 	unsigned long index = 0;
 	while (true)
 	{
-		dataSize = bufferSize;
+		dataSize = bufferSizeStorage;
 		nameSize = sizeof(name);
 		LONG error = RegEnumValueA(hkey, index, name, &nameSize, NULL, &valueType, buffer, &dataSize);
 		if (error == ERROR_MORE_DATA)
@@ -128,7 +129,7 @@ LH_RETURN RegistryRetrieveVal(char* key, char* value, uint8_t* data, unsigned lo
 				}
 			}
 			delete[] largeBuffer;
-			dataSize = bufferSize;
+			dataSize = bufferSizeStorage;
 		}
 
 		if (error != ERROR_SUCCESS)

@@ -1,3 +1,9 @@
+const float  VillagerCivicThousand = 1000.0f;
+inline float GetVillagerCivicThousand()
+{
+	return VillagerCivicThousand;
+}
+const float  ClearAreaSearchStep = 10.0f;
 #include "GameTimeConstants.h"
 #include "VillagerStates.h"
 #include "Villager.h"
@@ -18,7 +24,6 @@
 #include "VillagerInfo.h"
 #include "Workshop.h"
 
-const float  ClearAreaSearchStep = 10.0f;
 static float BuildingSiteFootpathDistance = 40.0f;
 
 // BW1W120 00758180 BW1M119 01098ee0

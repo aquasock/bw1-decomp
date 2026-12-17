@@ -285,3 +285,45 @@ Find the source/compiler cause of the 23-byte MSVC 6.4 RegistryRetrieveVal instr
 - User Test: N/A
 
 ---
+
+## 10 COMMIT Unreleased 2026-12-17T14:53:02-07:00
+
+#### Coming From:
+
+Unreleased a329e2cb
+
+#### Purpose:
+
+Close the two near-complete non-matching Black units, ScriptMisc and VillagerCivic, finish LogUtils across the MSVC 6.4 and MSVC 7.0 targets, and repair the CreatureRoom::UpdateMouse compile regression left by the upstream rebase.
+
+#### Outcome:
+
+Repaired the upstream `CreatureRoom.h` change by returning `bool32_t` from `CreatureRoom::UpdateMouse`. Making ScriptMisc match required adding the unreferenced `static uint32_t UnusedStatic = 0;` that fills the target's unnamed 4-byte .bss slot, naming `_UnusedStatic` at the gap address in all five version symbols files, and adding the BW1W130 padding row `0x0071234B call_rel32 0x004034F9` for the call in the target gap after the white initializer. Making VillagerCivic match required defining `const float VillagerCivicThousand = 1000.0f;` with an inline accessor and placing it with `ClearAreaSearchStep` ahead of the `GameTimeConstants.h` include to reproduce the target .rdata declaration order, naming `_VillagerCivicThousand` at the .rdata start and `_BuildingSiteFootpathDistance` at the .data start in all five version symbols files, and marking the shared `__real@4@3ffbe147ae0000000000` constant and VillagerCivic source-path string as COMDAT in the symbol tables. Making LogUtils match required replacing the direct `volatile unsigned long bufferSize` with non-volatile `bufferSizeStorage` read through a `volatile unsigned long& bufferSize` reference and using `bufferSizeStorage` for the two `dataSize` reads, which reproduces both the MSVC 7.0 1.20/1.30 target schedules and the MSVC 6.4 1.00/1.10/Creature Isle target schedule; the 6.4 RegistryRetrieveVal instruction stream matches the original 1.00 and 1.10 DLL bytes exactly. All three units are `Matching` in `configure.py`; final `ninja build/BW1W120/ok` and `ninja build/BW1W130/ok` both report `16 files OK`. Full 1.00/1.10/Creature Isle executable builds remain unrun because their original executables and other DLLs are absent locally, although the 6.4 function comparison covers the LogUtils change and the symbol-table additions were made for those versions. Updated `docs/msvc7_lhlog_order.md` and `docs/msvc6_pch.md`, and revised `.ai/core-reference.md` COMP-002, COMP-005 and COMP-006 and added COMP-007 and COMP-008; the core-syntax audit re-read `.ai/core.md` and `.ai/core-syntax.md`, inspected the complete `.ai/` diff, confirmed `.ai/core.md` was unchanged, validated entry 10's six sections, Status values and trailing `---`, and confirmed the log has 10 of 100 entries.
+
+#### Next Steps:
+
+Run full BW1W100, BW1W110 and BW1WCI builds when their remaining original files are available to confirm the ScriptMisc and VillagerCivic symbol and COMDAT additions in those versions, then continue with the next NonMatching unit.
+
+#### Files Modified:
+
+- config/BW1W100/symbols.txt
+- config/BW1W110/symbols.txt
+- config/BW1W120/symbols.txt
+- config/BW1W130/padding.txt
+- config/BW1W130/symbols.txt
+- config/BW1WCI/symbols.txt
+- configure.py
+- docs/msvc6_pch.md
+- docs/msvc7_lhlog_order.md
+- src/Black/CreatureRoom.cpp
+- src/Black/ScriptMisc.cpp
+- src/Black/VillagerCivic.cpp
+- src/Lionhead/LHLog/ver4.0/LogUtils.cpp
+
+#### Status:
+
+- Build: PASS
+- Deployment: N/A
+- User Test: N/A
+
+---

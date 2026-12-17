@@ -77,7 +77,7 @@ rules:
 | Can the whole Linux build run under Wine instead of wibo, and how does a Wine cl_dir unit work? | TOOL | TOOL-002 |
 | Does /YX under Wine fix the pch=False exception units? | COMP | COMP-004 |
 | Why do the 1.00/1.10/Creature Isle LHLog builds need extra symbol/fold/compiler fixes? | COMP | COMP-006 |
-| Why does RegistryRetrieveVal in LogUtils match only with volatile bufferSize under MSVC 7.0? | COMP | COMP-005 |
+| How does RegistryRetrieveVal in LogUtils match all five versions? | COMP | COMP-005 |
 
 ---
 
@@ -91,8 +91,10 @@ COMP-003: "MSVC 7.0 compiles LHGenLog/LHVersion sections out of target order; re
 TOOL-002: "configure.py --wrapper wine builds BW1W120 and BW1W130 matching (16 files OK each); project.py runs cl_dir units under Wine with a POSIX shell cd (cl_cwd), since Wine has no working-directory option"
 COMP-004: "Wine runs MSVC 6.5 /YX, but standalone /YX compiles of the pch=False NonMatching units give the same hash-order static layout as a compile without the PCH, not their target layouts"
 TOOL-003: "tools/reorder-object-sections.py and the project.py reorder_sections option sort a compiled COFF object's .text and .rdata sections to symbols.txt address order after the fold step"
-COMP-005: "RegistryRetrieveVal's volatile bufferSize matches 1.20/1.30 but MSVC 6.4 still schedules the 1.00/1.10/Creature Isle function differently by 23 bytes; LogUtils stays NonMatching"
+COMP-005: "RegistryRetrieveVal matches MSVC 7.0 and MSVC 6.4 targets when a non-volatile bufferSize storage is read through a volatile reference and the dataSize reads use the storage; LogUtils is Matching in all five versions"
 COMP-006: "1.00/1.10/Creature Isle LHLog builds need VC6 SP4 symbol names, LHLogDebugBreak static fold and the 6.4 compiler for Creature Isle, then match their original DLLs"
+COMP-007: "ScriptMisc has an unnamed 4-byte .bss slot from an unreferenced UnusedStatic, and 1.30 needs a call_rel32 padding row for its matched object"
+COMP-008: "VillagerCivic needs VillagerCivicThousand/ClearAreaSearchStep declaration order before GameTimeConstants.h, the VillagerCivicThousand and BuildingSiteFootpathDistance symbols.txt names, and shared COMDAT marks to match"
 ```
 
 ---
@@ -119,12 +121,12 @@ COMP-006: "1.00/1.10/Creature Isle LHLog builds need VC6 SP4 symbol names, LHLog
   status: VERIFIED
   verified_date: 2026-12-17
   statement: "For Lionhead/LHLog/ver4.0/LHAssert.cpp compiled as MSVC 7.0, compiling with /Yc-developed LHLogPCH.pch and /FILHLogPCH.h /YuLHLogPCH.h places uninitialised statics in .bss at the offsets in config/BW1W120/LHLog/symbols.txt: _Forced at +0x0, LHAssertIgnoreAllAsserts at +0x4, IgnoreNonLibraryAsserts +0x8, IgnoreLibraryAsserts +0xc, ExitPressed +0x10, DebugPressed +0x14, AssertDebugStack +0x18, LHAssertCustomDraw +0x401c through AssertLockInitialised +0x406c. Without /Yu the same unit emitted the name-hash order and LHLog.dll failed its hash with 55 differing bytes in 23 ranges. With the PCH enabled and LHAssert flipped to Matching, ninja build/BW1W120/ok and ninja build/BW1W130/ok both report 16 files OK."
-  consequence: "The LHLog units in 1.20 and 1.30 should use lhlog_pch like the 1.10 MSVC 6 build. LHAssert, LHGenLog and LHVersion are Matching in 1.20 and 1.30; LogUtils is NonMatching because its volatile change matches 1.20/1.30 but not 1.00/1.10/Creature Isle."
+  consequence: "The LHLog units in 1.20 and 1.30 should use lhlog_pch like the 1.10 MSVC 6 build. All LHLog units, including LogUtils, are Matching; see COMP-005 for the RegistryRetrieveVal source shape."
   sources:
     - "config/BW1W120/LHLog/symbols.txt (0x1001ED80..0x10022DEC layout)"
     - "tools/project.py and configure.py changes from core-log entry 2"
     - ".ai/core-log.md entry 2"
-  verification: "Verified 2026-12-17 by object symbol tables, ninja build/BW1W120/ok (16 files OK, runblack.exe bccccbd3...) and ninja build/BW1W130/ok (16 files OK, runblack.exe 46ce1c49...); decomp-regress report refreshed and LHAssert complete_code/complete_data 0 -> 100%. Revised 2026-12-17 (core-log entry 7): COMP-003's section reorder made LHGenLog and LHVersion Matching, leaving only LogUtils NonMatching in LHLog. Revised 2026-12-17 (core-log entry 8): COMP-005's volatile bufferSize fix made LogUtils match 1.20 and 1.30. Revised 2026-12-17 (core-log entry 9): LogUtils was reverted to NonMatching after verifying 1.00/1.10/Creature Isle (23-byte instruction-scheduling difference in RegistryRetrieveVal); LHAssert, LHGenLog and LHVersion are Matching in all five versions."
+  verification: "Verified 2026-12-17 by object symbol tables, ninja build/BW1W120/ok (16 files OK, runblack.exe bccccbd3...) and ninja build/BW1W130/ok (16 files OK, runblack.exe 46ce1c49...); decomp-regress report refreshed and LHAssert complete_code/complete_data 0 -> 100%. Revised 2026-12-17 (core-log entry 7): COMP-003's section reorder made LHGenLog and LHVersion Matching, leaving only LogUtils NonMatching in LHLog. Revised 2026-12-17 (core-log entry 8): COMP-005's volatile bufferSize fix made LogUtils match 1.20 and 1.30. Revised 2026-12-17 (core-log entry 9): LogUtils was reverted to NonMatching after verifying 1.00/1.10/Creature Isle (23-byte instruction-scheduling difference in RegistryRetrieveVal); LHAssert, LHGenLog and LHVersion are Matching in all five versions. Revised 2026-12-17 (core-log entry 10): LogUtils is Matching with the COMP-005 storage-plus-volatile-reference shape; all LHLog units are Matching in all five versions."
 
 - record_id: COMP-003
   topic_id: COMP
@@ -195,17 +197,18 @@ COMP-006: "1.00/1.10/Creature Isle LHLog builds need VC6 SP4 symbol names, LHLog
 
 - record_id: COMP-005
   topic_id: COMP
-  title: "RegistryRetrieveVal needs volatile bufferSize under MSVC 7.0, but MSVC 6.4 still schedules 1.00/1.10/Creature Isle differently"
+  title: "RegistryRetrieveVal matches MSVC 7.0 and MSVC 6.4 targets with non-volatile bufferSize storage read through a volatile reference"
   status: VERIFIED
   verified_date: 2026-12-17
-  statement: "In Lionhead/LHLog/ver4.0/LogUtils.cpp, MSVC 7.0 (cl 13.00.9466, /O2 /Og /Ob1 /MT /Z7 /GX with the LHLogPCH precompiled header) compiles RegistryRetrieveVal at 96.4% when bufferSize is a plain unsigned long: the compiler keeps bufferSize in ebx across the enumeration loop, saves ebx at function entry, swaps the bufferSize/index stack slots, and differs from the target in 36 bytes of register allocation. Declaring bufferSize as `volatile unsigned long` makes the compiled function byte-identical to the target object: the loop reloads bufferSize from its stack slot at the loop header, ebx is saved after the early return, and all 21 target LogUtils functions match. The 1.00/1.10/Creature Isle target function (identical bytes in all three) has the same instructions as the MSVC 6.4 compile of the volatile source except two instruction-order differences: the initial volatile store issues after the assertion (cmp) in the target (before it here), and the volatile bufferSize reload after delete[] largeBuffer issues before the stack cleanup add esp,4 in the target (after it here); 23 bytes differ."
-  consequence: "LogUtils.cpp keeps `volatile unsigned long bufferSize = *val_size;` and LogUtils is NonMatching in configure.py because Matching requires all five versions byte-identical. With LogUtils linked from the split object, the 1.00/1.10/Creature Isle LHLogR.dll hashes match their originals (30a92037f5b0df604e5fa63aedb4633a6fcdb226 for 1.00, 34419383df8eafc4c4a755cb84da38e64b598f80 for 1.10/Creature Isle). Treat volatile here as the source level that reproduces the 1.20/1.30 register allocation, not as a semantic requirement."
+  statement: "In Lionhead/LHLog/ver4.0/LogUtils.cpp, MSVC 7.0 (cl 13.00.9466, /O2 /Og /Ob1 /MT /Z7 /GX with the LHLogPCH precompiled header) compiles RegistryRetrieveVal at 96.4% when bufferSize is a plain unsigned long: the compiler keeps bufferSize in ebx across the enumeration loop, saves ebx at function entry, swaps the bufferSize/index stack slots, and differs from the target in 36 bytes of register allocation. Declaring bufferSize directly as `volatile unsigned long` matches the 1.20/1.30 target exactly, but the MSVC 6.4 1.00/1.10/Creature Isle target differs from that compile by 23 bytes in two instruction-schedule swaps: the initial volatile store issues after the assertion cmp in the target and before it otherwise, and the bufferSize reload after delete[] largeBuffer issues before add esp,4 in the target and after it otherwise. Keeping non-volatile storage and reading it through a volatile reference (`unsigned long bufferSizeStorage = *val_size; volatile unsigned long& bufferSize = bufferSizeStorage;`) with the two `dataSize = bufferSizeStorage;` reads compiles RegistryRetrieveVal byte-identical to both the 1.20/1.30 MSVC 7.0 target and the 1.00/1.10/Creature Isle MSVC 6.4 target. The 1.00 and 1.10 target function bytes are identical, and Creature Isle ships the 1.10 DLL."
+  consequence: "LogUtils.cpp uses the non-volatile storage plus volatile reference shape and LogUtils is Matching in configure.py; all LHLog units are Matching. ninja build/BW1W120/ok and ninja build/BW1W130/ok both report 16 files OK with LogUtils linked from its compiled object. The MSVC 6.4 RegistryRetrieveVal compile matches the original 1.00 and 1.10 DLL function bytes; full 1.00/1.10/Creature Isle executable builds remain blocked by their other missing original files locally."
   sources:
-    - "src/Lionhead/LHLog/ver4.0/LogUtils.cpp (RegistryRetrieveVal bufferSize declaration)"
-    - "build/BW1W120/LHLog/obj/Lionhead/LHLog/ver4.0/LogUtils.o target object and build/BW1W120/src/Lionhead/LHLog/ver4.0/LogUtils.o compiled object"
+    - "src/Lionhead/LHLog/ver4.0/LogUtils.cpp (RegistryRetrieveVal bufferSize storage and dataSize assignments)"
+    - "build/BW1W120/LHLog/obj/Lionhead/LHLog/ver4.0/LogUtils.o and build/BW1W130/LHLog/obj/Lionhead/LHLog/ver4.0/LogUtils.o target objects"
     - "orig/BW1W100/lhlogr.dll, orig/BW1W110/LHLogR.dll, orig/BW1W120/LHLogR.dll, orig/BW1W130/LHLogR.dll"
-    - ".ai/core-log.md entries 8 and 9"
-  verification: "Verified 2026-12-17 by compiling LogUtils with the build's MSVC 7.0 and 6.4 commands, comparing RegistryRetrieveVal section bytes with the target objects for plain and volatile bufferSize, and linking LHLog modules for 1.00, 1.10, 1.20, 1.30 and Creature Isle: 1.20/1.30 pass ninja build/*/ok (16 files OK each); 1.00/1.10/Creature Isle match the original LHLogR.dll SHA-1s only with LogUtils NonMatching."
+    - "docs/msvc7_lhlog_order.md LogUtils section"
+    - ".ai/core-log.md entries 8, 9 and 10"
+  verification: "Verified 2026-12-17 by compiling LogUtils with the build's MSVC 7.0 and 6.4 commands, comparing RegistryRetrieveVal instruction streams and section bytes with the target objects for plain, direct-volatile and storage-plus-reference bufferSize, and running ninja build/BW1W120/ok and build/BW1W130/ok (16 files OK each); the 1.00/1.10 DLL target function bytes match the MSVC 6.4 compile exactly. Revised 2026-12-17 (core-log entry 10): the 23-byte MSVC 6.4 schedule difference is resolved by the storage-plus-volatile-reference shape and LogUtils is Matching."
 
 - record_id: COMP-006
   topic_id: COMP
@@ -213,15 +216,43 @@ COMP-006: "1.00/1.10/Creature Isle LHLog builds need VC6 SP4 symbol names, LHLog
   status: VERIFIED
   verified_date: 2026-12-17
   statement: "The original LHLogR.dll files recovered from retail media match config/*/build.sha1: 1.00 from the retail ISO is 30a92037f5b0df604e5fa63aedb4633a6fcdb226, and 1.10 from the 1.1 patch is 34419383df8eafc4c4a755cb84da38e64b598f80; Creature Isle ships the same 34419383... DLL. Rebuilding each LHLog module from source with VC6 SP4 (MSVC/6.4) requires: (a) naming `?LHLogDebugBreak@@YAXXZ` as the function at the DebugBreak import-thunk address and the old `_DebugBreak`/`fn_0x10009a90` name as its label alias, so the static per-unit LHLogDebugBreak copies fold onto it; (b) in BW1W100 symbols, naming the initializer placeholders `_$E_10002680`, `_$E_10002690`, `_$E_100026B0`, `_$E_100026C0` and the helpers `?GetFilterToken@@YAPADPAD0@Z` and `?ContainsText@@YAHPAD0@Z`; (c) syncing config/BW1WCI/LHLog symbols.txt and splits.txt to 1.10's, since the DLL is byte-identical; (d) adding `?LHLogDebugBreak@@YAXXZ` to config.icf_static_folds['LHLog'] for 1.00/1.10/Creature Isle (1.00 also keeps `?ArrayUnwindFilter@@YAHPAU_EXCEPTION_POINTERS@@@Z`); (e) building Creature Isle LHLog with MSVC/6.4 instead of the game's MSVC/6.5, because its LHLogR.dll is 1.10's SP4 build."
-  consequence: "configure.py keeps LogUtils NonMatching, applies the LHLogDebugBreak static fold to 1.00/1.10/1.20/1.30/Creature Isle, and uses MSVC/6.4 for Creature Isle LHLog. config/BW1W100/LHLog/symbols.txt, config/BW1W110/LHLog/symbols.txt, config/BW1WCI/LHLog/symbols.txt and config/BW1WCI/LHLog/splits.txt (synced from 1.10) carry the symbol fixes. With these and LogUtils from the split object, the 1.00, 1.10 and Creature Isle LHLogR.dll hashes match their originals."
+  consequence: "configure.py applies the LHLogDebugBreak static fold to 1.00/1.10/1.20/1.30/Creature Isle and uses MSVC/6.4 for Creature Isle LHLog. config/BW1W100/LHLog/symbols.txt, config/BW1W110/LHLog/symbols.txt, config/BW1WCI/LHLog/symbols.txt and config/BW1WCI/LHLog/splits.txt (synced from 1.10) carry the symbol fixes. With these and the COMP-005 LogUtils source shape, the 1.00, 1.10 and Creature Isle LHLogR.dll hashes match their originals."
   sources:
     - "config/BW1W100/LHLog/symbols.txt, config/BW1W110/LHLog/symbols.txt, config/BW1WCI/LHLog/symbols.txt and splits.txt"
     - "configure.py (icf_static_folds, lhlog_compiler_version)"
     - "orig/BW1W100/lhlogr.dll, orig/BW1W110/LHLogR.dll, orig/BW1WCI/LHLogR.dll and config/*/build.sha1"
     - ".ai/core-log.md entry 9"
-  verification: "Verified 2026-12-17 by rebuilding the LHLog module for BW1W100, BW1W110 and BW1WCI with the documented original DLLs and comparing the post-patched LHLog.dll SHA-1 with the originals; 1.20 and 1.30 still report 16 files OK with ninja build/*/ok. Full-executable builds for 1.00/1.10/Creature Isle were not run because the other original files are not present locally."
+  verification: "Verified 2026-12-17 by rebuilding the LHLog module for BW1W100, BW1W110 and BW1WCI with the documented original DLLs and comparing the post-patched LHLog.dll SHA-1 with the originals; 1.20 and 1.30 still report 16 files OK with ninja build/*/ok. Full-executable builds for 1.00/1.10/Creature Isle were not run because the other original files are not present locally. Revised 2026-12-17 (core-log entry 10): LogUtils is Matching with the COMP-005 source shape; all LHLog units are Matching."
 
 ```
+
+- record_id: COMP-007
+  topic_id: COMP
+  title: "ScriptMisc has an unnamed 4-byte .bss slot from an unreferenced UnusedStatic, and 1.30 needs its call_rel32 padding row"
+  status: VERIFIED
+  verified_date: 2026-12-17
+  statement: "The BW1W120 ScriptMisc target .bss range 0x00D99004..0x00D9900C contains `_white` at +0x4 and an unnamed 4-byte slot at 0x00D99008; the same 8-byte layout exists in all five versions. Adding `static uint32_t UnusedStatic = 0;` to ScriptMisc.cpp fills the slot, and naming it `_UnusedStatic` in the version symbols files matches the compiled object. In 1.30 the target additionally holds a five-byte call at 0x0071234B to 0x004034F9 in the gap after the white initializer, so `config/BW1W130/padding.txt` needs `0x0071234B call_rel32 0x004034F9  # ScriptMisc` when ScriptMisc is linked from its compiled object."
+  consequence: "ScriptMisc is Matching in configure.py; all five version symbols files name `_UnusedStatic`, and BW1W130's padding table restores its padding call. Adding an unreferenced zero-initialized static is the general way to fill an unnamed target .bss slot; matching a 1.30 unit whose target has SafeDisc call padding requires the corresponding padding row."
+  sources:
+    - "src/Black/ScriptMisc.cpp"
+    - "config/BW1W100/symbols.txt, config/BW1W110/symbols.txt, config/BW1W120/symbols.txt, config/BW1W130/symbols.txt, config/BW1WCI/symbols.txt"
+    - "config/BW1W130/padding.txt"
+    - ".ai/core-log.md entry 10"
+  verification: "Verified 2026-12-17 with decomp-diff object comparisons and ninja build/BW1W120/ok and build/BW1W130/ok (16 files OK each) after ScriptMisc was set to Matching and the padding row added."
+
+- record_id: COMP-008
+  topic_id: COMP
+  title: "VillagerCivic needs ordered .rdata float definitions, a named FootpathDistance symbol and shared COMDAT marks"
+  status: VERIFIED
+  verified_date: 2026-12-17
+  statement: "The VillagerCivic target .rdata order is 1000.0f, ClearAreaSearchStep (10.0f), NumDaysInYear (365.25f), SecondsInDay (86400.0f) in all versions; MSVC lays these plain constants in source declaration order, so the two VillagerCivic.cpp definitions must precede the GameTimeConstants.h include. The 1000.0f slot is defined in source as `const float VillagerCivicThousand = 1000.0f;` with an inline accessor (so MSVC emits the unused const) and named `_VillagerCivicThousand` at the .rdata start in all five version symbols files. The target 0x00C23704 .data start in 1.20 is a 40.0f static whose symbol is absent from the original symbol list; naming it `_BuildingSiteFootpathDistance` at the .data start in the version symbols files matches it. The `__real@4@3ffbe147ae0000000000` 0.11f constant and the VillagerCivic source-path string literal need `comdat` marks in the version symbols files so lld-link keeps the image copy when VillagerCivic is linked as compiled; tools/mark-shared-comdats.py --version BW1W120 --unit VillagerCivic --apply adds them for 1.20 (the corresponding symbols were marked in 1.00/1.10/Creature Isle and 1.30 from the same COMDAT set)."
+  consequence: "VillagerCivic is Matching in configure.py; keep its two .rdata definitions ahead of the GameTimeConstants.h include, keep the `VillagerCivicThousand` definition and its inline accessor, and keep the `_VillagerCivicThousand` and `_BuildingSiteFootpathDistance` symbol entries, and keep the shared COMDAT marks. Its remaining COMDAT extras (vector iterators, ctype guard and anonymous real constants) are discarded or folded by the linker."
+  sources:
+    - "src/Black/VillagerCivic.cpp"
+    - "config/BW1W100/symbols.txt, config/BW1W110/symbols.txt, config/BW1W120/symbols.txt, config/BW1W130/symbols.txt, config/BW1WCI/symbols.txt"
+    - "tools/mark-shared-comdats.py"
+    - ".ai/core-log.md entry 10"
+  verification: "Verified 2026-12-17 with decomp-diff section/object comparisons and ninja build/BW1W120/ok and build/BW1W130/ok (16 files OK each) after VillagerCivic was set to Matching."
 
 ---
 
