@@ -59,3 +59,10 @@ SCRIPT_OBJECT_TYPE Fragment::GetScriptObjectType()
 }
 
 void Fragment::ReactToPhysicsImpact(PhysicsObject*, bool) {}
+
+FragVertex::FragVertex() {}
+
+char* Fragment::GetDebugText()
+{
+	return "Fragment:";
+}
