@@ -191,10 +191,17 @@ takes a `pch` argument that selects its library's PCH:
   layout of a compile without it.
 - `LH3DLibObject` uses `lh3dlib_pch`, `src/Lionhead/LH3DLib/development/LH3DLibPCH.h`, with
   `pch=True`. The units using it are those whose `.bss` only reproduces with `/Yu`.
+- The `LHLog` units use `lhlog_pch`, `src/Lionhead/LHLog/ver4.0/LHLogPCH.h`, in every version,
+  including 1.20 and 1.30, where those units are MSVC 7.0 and build from within their directory
+  (`cl_dir`).
 
 Every unit using a PCH is compiled with `/FI<header> /Yu<header>`: the header is forced in,
 so the unit's source does not include it. The PCH is built once per version at the source's
-path, for example `build/<version>/src/Black/BlackPCH.pch`.
+path, for example `build/<version>/src/Black/BlackPCH.pch`. On Linux, an MSVC 7.0 PCH is built
+through Wine (`PrecompiledHeader(..., wrapper="wine")`): its `/Yc` calls `CryptAcquireContextA`,
+which wibo 1.2.0 does not implement. The unit compiles stay on wibo, and because MSVC 7.0's
+`c2.dll` reopens the PCH by the canonical name `c1xx` kept, the PCH file path is mapped to
+itself as a `Z:` path in `CL6_MAP` for those units.
 
 `BlackPCH.h` also holds stand-ins for inline code the original header had and ours lacks (§3):
 functions made of a repeated statement, which nothing calls and no unit emits. They only move
@@ -287,9 +294,11 @@ The tools that recompile units handle the PCH options:
   where it has one, and again whenever the PCH's command or a file it read differs.
 - `comdat-scan.py order` compares a unit's emission order with its target object.
 
-`/Yc` and `/Yu` work under wibo 1.2.0 on Linux. `/YX` (automatic precompiled headers, the
-default of a new Visual C++ 6 project) aborts under wibo: it calls `MoveFileExW`, which wibo
-does not implement.
+`/Yc` and `/Yu` work under wibo 1.2.0 on Linux for MSVC 6. MSVC 7.0's `/Yc` calls
+`CryptAcquireContextA`, which wibo does not implement, so the 1.20 and 1.30 LHLog PCH is built
+with Wine; its `/Yu` units still compile under wibo against that PCH. `/YX` (automatic
+precompiled headers, the default of a new Visual C++ 6 project) aborts under wibo: it calls
+`MoveFileExW`, which wibo does not implement.
 
 ### After a rebase
 

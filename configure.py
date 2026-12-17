@@ -937,8 +937,8 @@ def MultiplayerGameSpyObject(completed, name, **options):
 # emits the inline bodies of the classes it declares after the scalar deleting destructor of
 # a class derived from them, and lays out a unit's uninitialised statics in reverse order of
 # their first mention instead of in the order of their name hashes.
-def PrecompiledHeader(header, source, forced=True):
-    return {"header": header, "source": source, "forced": forced}
+def PrecompiledHeader(header, source, forced=True, wrapper=None):
+    return {"header": header, "source": source, "forced": forced, "wrapper": wrapper}
 
 
 gamecode_pch = PrecompiledHeader("BlackPCH.h", "src/Black/BlackPCH.cpp")
@@ -995,9 +995,13 @@ lhaudio_pch = PrecompiledHeader("LHAudioPCH.h", "src/Lionhead/LHAudio/ver7.0/LHA
 
 # LHLogR.dll's precompiled header: its units' uninitialised statics sit in .bss in reverse order
 # of first mention, as only /Yu lays them out, in the same order in 1.10 (MSVC 6) and 1.20
-# (MSVC 7.0), whose name hashes differ. MSVC 7.0's /Yc does not run under wibo, so the units
-# 1.20 and 1.30 build from within their directory (cl_dir) go without it.
-lhlog_pch = PrecompiledHeader("LHLogPCH.h", "src/Lionhead/LHLog/ver4.0/LHLogPCH.cpp") if lhlog_compiler_version != msvc70_version else None
+# (MSVC 7.0), whose name hashes differ. MSVC 7.0's /Yc calls CryptAcquireContextA, which wibo
+# does not provide, so on Linux the PCH is built with Wine while the unit compiles stay on wibo.
+lhlog_pch = PrecompiledHeader(
+    "LHLogPCH.h",
+    "src/Lionhead/LHLog/ver4.0/LHLogPCH.cpp",
+    wrapper="wine" if lhlog_compiler_version == msvc70_version else None,
+)
 
 
 # An LH3DLib object, compiled with cflags_lh3dlib (Pentium Pro, /G6) and counted
@@ -2239,7 +2243,7 @@ config.libs = [
         "progress_category": "sdk",
         "objects": [
             Object(Matching, "Lionhead/LHLog/ver4.0/ErrorCodes.cpp", pch=lhlog_pch),
-            Object(NonMatching, "Lionhead/LHLog/ver4.0/LHAssert.cpp", pch=lhlog_pch),
+            Object(Matching, "Lionhead/LHLog/ver4.0/LHAssert.cpp", pch=lhlog_pch),
             Object(Matching, "Lionhead/LHLog/ver4.0/LHDebugStack.cpp", pch=lhlog_pch),
             Object(NonMatching, "Lionhead/LHLog/ver4.0/LHGenLog.cpp", pch=lhlog_pch),
             Object(Matching, "Lionhead/LHLog/ver4.0/LHLogProps.cpp", pch=lhlog_pch),

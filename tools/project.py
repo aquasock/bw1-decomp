@@ -1087,6 +1087,8 @@ def generate_build_ninja(
 
         cl_prefix = ""
         n.variable("cl_exe", "cl.exe")
+        # The wrapper that builds a PCH; a PCH may override it (`wrapper`).
+        n.variable("cl_pch_wrapper", str(wrapper) if wrapper is not None else "")
         n.newline()
         # CL6_MAP for the patched MSVC 6 compilers (tools/cl6_paths.py); other compilers ignore it.
         cl6_env = ""
@@ -1113,7 +1115,7 @@ def generate_build_ninja(
         n.comment("Precompiled header (MSVC /Yc)")
         n.rule(
             name="cl_pch",
-            command=f"${{env}}{cl6_env}{cl_prefix}{wrapper_cmd}{cl} /nologo $cflags /Yc$pch_header /Fp$out /c $cl_src /Fo$pch_obj",
+            command=f"${{env}}{cl6_env}{cl_prefix}$cl_pch_wrapper ${{cl_chdir}}{cl_from_dir} /nologo $cflags /Yc$pch_header /Fp$out /c $cl_src /Fo$pch_obj",
             description="PCH $out",
         )
         n.newline()
@@ -1515,6 +1517,13 @@ def generate_build_ninja(
             )
 
             cl6_overrides = obj.options["cl6_map"] if cl6 else None
+            pch = obj.options["pch"]
+            if cl6 and pch is not None and obj.options["cl_dir"] is not None:
+                # MSVC 7.0's c2.dll reopens the PCH through the canonical path c1xx kept; with
+                # CL6_MAP alone that path is the original tree's and resolves nowhere under wibo or
+                # wine. Map the PCH file to itself as a host path so the open reaches the checkout.
+                pch_path = config.out_path() / Path(pch["source"]).with_suffix(".pch")
+                cl6_overrides = {**(cl6_overrides or {}), pch_path: cl6_windows_path(pch_path)}
 
             def cl_source(path: Union[str, Path]) -> str:
                 original = cl6_original(config, path, cl6_overrides) if cl6 else None
@@ -1538,7 +1547,6 @@ def generate_build_ninja(
                 unit_implicit = list(cl_implicit)
                 unit_order_only: List[Union[str, Path]] = ["pre-compile"]
                 pdb = Path(f"{obj.src_obj_path}.pdb")
-                pch = obj.options["pch"]
                 if pch is not None:
                     header = pch["header"]
                     pch_out = config.out_path() / Path(pch["source"]).with_suffix(".pch")
@@ -1560,6 +1568,7 @@ def generate_build_ninja(
                             variables={
                                 **cl_variables,
                                 **cl6_map_variable,
+                                **({"cl_pch_wrapper": pch["wrapper"]} if pch.get("wrapper") and config.use_wibo() else {}),
                                 "cflags": pch_cflags_str,
                                 "cl_src": cl_source(pch["source"]),
                                 "pch_header": header,
@@ -1586,8 +1595,6 @@ def generate_build_ninja(
                 }
                 cl_dir = obj.options["cl_dir"]
                 if cl_dir is not None:
-                    if pch is not None:
-                        sys.exit(f"{obj.name}: cl_dir does not support a precompiled header")
                     cl_dir = serialize_path(Path(cl_dir))
                     if wrapper is not None and wrapper.name == "wibo":
                         unit_variables["cl_chdir"] = f"-C {cl_dir} "
@@ -1602,6 +1609,12 @@ def generate_build_ninja(
                         original = re.match(r"[A-Za-z]:\\", dir_cflags[i + 1])
                         if flag == "/I" and not original and not Path(dir_cflags[i + 1]).is_absolute():
                             dir_cflags[i + 1] = os.path.relpath(dir_cflags[i + 1], cl_dir)
+                    if pch is not None:
+                        dir_cflags += [
+                            *([f"/FI{header}"] if pch.get("forced", True) else []),
+                            f"/Yu{header}",
+                            f"/Fp{unit_variables['cl_up']}{serialize_path(pch_out)}",
+                        ]
                     unit_variables["cflags"] = make_flags_str(dir_cflags)
                     unit_variables["cl_src"] = make_flags_str([Path(src_path).name])
                 cl_rule = "cl"

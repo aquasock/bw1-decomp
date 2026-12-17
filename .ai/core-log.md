@@ -27,3 +27,35 @@ None.
 - User Test: N/A
 
 ---
+
+## 2 COMMIT Unreleased 2026-12-17T09:44:13-07:00
+
+#### Coming From:
+
+Unreleased 8fed8c7
+
+#### Purpose:
+
+Unblock the 1.20/1.30 LHLog precompiled header so LHAssert can be flipped to Matching without disturbing the target `.bss` layout.
+
+#### Outcome:
+
+MSVC 7.0's `/Yc` fails under wibo 1.2.0 because its builtin `advapi32` lacks `CryptAcquireContextA`, so `configure.py` now enables `lhlog_pch` for BW1W120 and BW1W130 with `wrapper="wine"` and `tools/project.py` builds that PCH through Wine while leaving the `/Yu` unit compiles on wibo. `tools/project.py` also supports a precompiled header on `cl_dir` units, adding the `/FI`, `/Yu` and `cl_up`-relative `/Fp` flags there, and maps the MSVC 7.0 PCH file path to itself as a `Z:` path in `CL6_MAP` because `c2.dll` reopens it through the canonical path kept by `c1xx`. With `LHAssert.cpp` now set to `Matching`, its `.bss` offsets match `config/BW1W120/LHLog/symbols.txt` and `ninja build/BW1W120/ok` as well as `ninja build/BW1W130/ok` both report `16 files OK`; `decomp-regress.py --refresh` shows `LHAssert` at complete_code and complete_data 100% (0 -> 3725 code bytes, 0 -> 16780 data bytes), with the only negative report delta being the pre-existing `ViscousLiquid` `.data` score from the earlier dupe-harvest commits relative to the stale `baseline.json`. `docs/msvc6_pch.md` records the Wine PCH requirement and the `cl_dir` mapping. The core-syntax audit re-read `.ai/core.md` and `.ai/core-syntax.md`, inspected the full `.ai/` diff, confirmed `.ai/core.md` was not changed, verified entry 2 follows the four-field header and six-section template with allowed Status values and a trailing `---`, and confirmed the log count is 2 of 100.
+
+#### Next Steps:
+
+Evaluate the remaining NonMatching LHLog units (`LHGenLog`, `LHVersion`, `LogUtils`) against their new PCH-built objects, and refresh the stale `build/BW1W120/baseline.json` from current `main` before the next regression comparison.
+
+#### Files Modified:
+
+- configure.py
+- tools/project.py
+- docs/msvc6_pch.md
+
+#### Status:
+
+- Build: PASS
+- Deployment: N/A
+- User Test: N/A
+
+---
