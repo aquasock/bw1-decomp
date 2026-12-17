@@ -74,6 +74,8 @@ rules:
 | Why do the 1.20/1.30 LHLog units need `/Yu`, and what did it fix? | COMP | COMP-002 |
 | How does `project.py` build an MSVC 7.0 PCH with `cl_dir`? | TOOL | TOOL-001 |
 | Why do LHGenLog/LHVersion still not flip after the PCH fix? | COMP | COMP-003 |
+| Can the whole Linux build run under Wine instead of wibo, and how does a Wine cl_dir unit work? | TOOL | TOOL-002 |
+| Does /YX under Wine fix the pch=False exception units? | COMP | COMP-004 |
 
 ---
 
@@ -84,6 +86,8 @@ COMP-001: "MSVC 7.0 /Yc calls CryptAcquireContextA, which wibo 1.2.0 does not ex
 COMP-002: "MSVC 7.0 /Yu gives the LHLog units the target .bss reverse-first-mention layout, and LHAssert matches in BW1W120 and BW1W130"
 TOOL-001: "project.py builds an MSVC 7.0 PCH under Wine, supports cl_dir with /Yu, and maps the PCH path to itself in CL6_MAP so c2.dll can reopen it"
 COMP-003: "MSVC 7.0 optimized compiles defer functions with unresolved forward calls; LHGenLog and LHVersion target objects also carry .text$x pad symbols missing from the current sources"
+TOOL-002: "configure.py --wrapper wine builds BW1W120 and BW1W130 matching (16 files OK each); project.py runs cl_dir units under Wine with a POSIX shell cd (cl_cwd), since Wine has no working-directory option"
+COMP-004: "Wine runs MSVC 6.5 /YX, but standalone /YX compiles of the pch=False NonMatching units give the same hash-order static layout as a compile without the PCH, not their target layouts"
 ```
 
 ---
@@ -143,6 +147,31 @@ COMP-003: "MSVC 7.0 optimized compiles defer functions with unresolved forward c
     - "docs/msvc6_pch.md section 2 and /Yc paragraph"
     - ".ai/core-log.md entry 2"
   verification: "Verified 2026-12-17 by regenerating build.ninja, building the Wine PCH edge, then wibo /Yu object compiles and both full matching builds (BW1W120 and BW1W130, 16 files OK each)."
+
+- record_id: TOOL-002
+  topic_id: TOOL
+  title: "The full matching build runs under Wine on Linux, and Wine cl_dir units change directory with a POSIX cd"
+  status: VERIFIED
+  verified_date: 2026-12-17
+  statement: "python configure.py --version BW1W120 --wrapper wine and --version BW1W130 --wrapper wine followed by ninja build/<V>/ok build every compiler (MSVC 6.4, 6.5, ICC 5.0.1, MSVC 7.0) under Wine 10.0 and report 16 files OK for both versions. Wine has no working-directory option, so tools/project.py gives a cl_dir unit with a POSIX Wine wrapper a cl_cwd variable of 'cd <cl_dir> && ' placed ahead of CL6_MAP and the wrapper in the cl, cl_label and cl_pch rules, and sets label_up for the label step. The default wibo configuration is unchanged and both matching builds still report 16 files OK."
+  consequence: "Linux users can choose the compiler wrapper: wibo is the default and the LHLog 7.0 PCH still builds through Wine; --wrapper wine is a complete alternative build path, including cl_dir units and /YX. Do not fold CL6_MAP into the same shell command before a cd, because POSIX does not keep the assigned env variable for the following command."
+  sources:
+    - "tools/project.py cl_cwd/cl_label/cl_pch rule changes and cl_dir branch"
+    - "docs/msvc6_pch.md section 2"
+    - ".ai/core-log.md entry 4"
+  verification: "Verified 2026-12-17 with full ninja build/BW1W120/ok and build/BW1W130/ok under --wrapper wine (16 files OK each), then the same two builds with the default wibo configuration (16 files OK each)."
+
+- record_id: COMP-004
+  topic_id: COMP
+  title: "MSVC 6.5 /YX runs under Wine but does not give the pch=False exception units their target layouts"
+  status: VERIFIED
+  verified_date: 2026-12-17
+  statement: "MSVC 6.5 /YX aborts under wibo 1.2.0 (missing kernel32 MoveFileExW) but exits 0 under Wine 10.0 and writes a PCH. Compiling the NonMatching pch=False units (EditorIconBase, GestureSystemMatch, MPFEDatabase, MPFEGameStartMessages, SpellShield, TotemStatue, Town, VillagerStates, WorshipTotem) standalone with /YX and a scratch PCH produced the same uninitialised-static .bss order as the current pch=False object for EditorIconBase, MPFEGameStartMessages, SpellShield, TotemStatue, UtilsMath and WorshipTotem, a different non-target order for GestureSystemMatch, and for MPFEDatabase the same order except the guard numbering; none matched its target layout better than the current pch=False build."
+  consequence: "The build keeps pch=False for those units and does not add an /YX build mode. /YX under Wine can still be used for experiments; it does not settle whether the original used /YX or per-file /Yu overrides."
+  sources:
+    - "docs/msvc6_pch.md sections 4 and /Yc paragraph"
+    - "MSVC 6.5 cl.exe /YX local Wine compiles compared with target objects on 2026-12-17, .ai/core-log.md entry 4"
+  verification: "Verified 2026-12-17 by comparing COFF .bss and .text symbol order of the /YX objects against build/BW1W120/obj/Black/<Unit>.o and the current build/BW1W120/src/Black/<Unit>.o; no trial flip was attempted because no layout matched."
 ```
 
 ---

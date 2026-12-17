@@ -89,3 +89,34 @@ None.
 - User Test: N/A
 
 ---
+
+## 4 COMMIT Unreleased 2026-12-17T10:32:04-07:00
+
+#### Coming From:
+
+Unreleased caab694e
+
+#### Purpose:
+
+Add a complete Wine compiler-wrapper build path for Linux and evaluate whether MSVC 6.5 `/YX` under Wine reproduces the target layouts of the remaining `pch=False` NonMatching units.
+
+#### Outcome:
+
+`tools/project.py` now gives a `cl_dir` unit with a POSIX Wine wrapper a `cl_cwd` variable (`cd <cl_dir> && `) placed ahead of `CL6_MAP` and the wrapper in the `cl`, `cl_label` and `cl_pch` rules, because Wine has no working-directory option, and sets `label_up` for the label step. Full matching builds run under `python configure.py --version BW1W120 --wrapper wine && ninja build/BW1W120/ok` and the same for BW1W130, each reporting `16 files OK`; the default wibo builds of both versions were rerun and also report `16 files OK`. `/YX` was confirmed to abort under wibo (`missing import MoveFileExW`) but run under Wine 10.0; standalone `/YX` compiles of the NonMatching `pch=False` units (EditorIconBase, GestureSystemMatch, MPFEDatabase, MPFEGameStartMessages, SpellShield, TotemStatue, Town, UtilsMath, VillagerStates, WorshipTotem) produced the same `.bss` order as the current `pch=False` build for most of them, a different non-target order for GestureSystemMatch, and none matched the target layout better, so no unit was flipped and the build keeps `pch=False`. `docs/msvc6_pch.md` records the Wine full-build path and the `/YX` probe result. The core-syntax audit re-read `.ai/core.md` and `.ai/core-syntax.md`, inspected the `.ai/` diff, confirmed `.ai/core.md` was not changed, and validated entry 4 with the six-section template, allowed Status values and trailing `---`.
+
+#### Next Steps:
+
+Use the Wine wrapper for MSVC 7.0 `/YX` experiments or other Wine-only tooling when wibo cannot run a compiler step, and continue investigating the LHGenLog/LHVersion MSVC 7.0 emission-order and `.text$x` pad blockers.
+
+#### Files Modified:
+
+- tools/project.py
+- docs/msvc6_pch.md
+
+#### Status:
+
+- Build: PASS
+- Deployment: N/A
+- User Test: N/A
+
+---

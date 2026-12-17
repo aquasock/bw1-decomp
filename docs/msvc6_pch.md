@@ -201,7 +201,10 @@ path, for example `build/<version>/src/Black/BlackPCH.pch`. On Linux, an MSVC 7.
 through Wine (`PrecompiledHeader(..., wrapper="wine")`): its `/Yc` calls `CryptAcquireContextA`,
 which wibo 1.2.0 does not implement. The unit compiles stay on wibo, and because MSVC 7.0's
 `c2.dll` reopens the PCH by the canonical name `c1xx` kept, the PCH file path is mapped to
-itself as a `Z:` path in `CL6_MAP` for those units.
+itself as a `Z:` path in `CL6_MAP` for those units. On Linux the whole build can also run
+under Wine (`python configure.py --version <V> --wrapper wine`); a `cl_dir` unit then changes
+directory in the shell before cl runs (`cl_cwd` in `project.py`), because Wine has no working
+directory option. Both matching builds produce the same hashes under wibo and Wine.
 
 `BlackPCH.h` also holds stand-ins for inline code the original header had and ours lacks (§3):
 functions made of a repeated statement, which nothing calls and no unit emits. They only move
@@ -298,7 +301,11 @@ The tools that recompile units handle the PCH options:
 `CryptAcquireContextA`, which wibo does not implement, so the 1.20 and 1.30 LHLog PCH is built
 with Wine; its `/Yu` units still compile under wibo against that PCH. `/YX` (automatic
 precompiled headers, the default of a new Visual C++ 6 project) aborts under wibo: it calls
-`MoveFileExW`, which wibo does not implement.
+`MoveFileExW`, which wibo does not implement. Wine runs `/YX`; a standalone `/YX` compile of the
+`pch=False` NonMatching units (EditorIconBase, GestureSystemMatch, MPFEDatabase,
+MPFEGameStartMessages, SpellShield, TotemStatue, Town, VillagerStates, WorshipTotem) lays their
+statics out like a compile without the PCH, not like their targets, so the build keeps
+`pch=False` for them.
 
 ### After a rebase
 
@@ -535,7 +542,8 @@ an added function.
 
 ## 6. Open questions
 
-- Whether the original used `/Yu` with per-file overrides or `/YX`.
+- Whether the original used `/Yu` with per-file overrides or `/YX`; Wine runs `/YX`, and on
+  the units tested its layout matches `pch=False`, so it does not settle the question.
 - `EighthScale` and `PI_OVER_2` (§3).
 - The header that gave 429 of 1.20's units the ctype guard, for which `GameThingWithPos.h`'s
   `<string>` stands in (§3); with it found, the units of §4's second group return to the PCH.

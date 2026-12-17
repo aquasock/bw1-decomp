@@ -1096,18 +1096,18 @@ def generate_build_ninja(
             n.variable("cl6_map", cl6_map_value(config).replace("$", "$$"))
             cl6_env = 'cmd /c set "CL6_MAP=$cl6_map" && ' if is_windows() else "CL6_MAP='$cl6_map' "
         # A unit with cl_dir runs cl from that directory ($cl_chdir: wibo's -C; $cl_cd: cd on
-        # Windows), and $cl_up leads from it back to the build's working directory. All three are
-        # empty for every other unit.
+        # Windows; $cl_cwd: cd in the POSIX shell for a Wine wrapper), and $cl_up leads from it
+        # back to the build's working directory. All are empty for every other unit.
         cl_from_dir = cl if cl.is_absolute() else f"${{cl_up}}{cl}"
         n.comment("CL build (MSVC / clang-cl)")
         n.rule(
             name="cl",
-            command=f"${{env}}{cl6_env}${{cl_cd}}{cl_prefix}{wrapper_cmd}${{cl_chdir}}{cl_from_dir} /nologo $cflags /c $cl_src /Fo${{cl_up}}$out /Fd${{cl_up}}$pdb",
+            command=f"${{cl_cwd}}${{env}}{cl6_env}${{cl_cd}}{cl_prefix}{wrapper_cmd}${{cl_chdir}}{cl_from_dir} /nologo $cflags /c $cl_src /Fo${{cl_up}}$out /Fd${{cl_up}}$pdb",
             description="CL $out",
         )
         n.rule(
             name="cl_label",
-            command=f"${{env}}{cl6_env}${{cl_cd}}{cl_prefix}{wrapper_cmd}${{cl_chdir}}{cl_from_dir} /nologo $cflags /c $cl_src /Fo${{cl_up}}$out /Fd${{cl_up}}$pdb"
+            command=f"${{cl_cwd}}${{env}}{cl6_env}${{cl_cd}}{cl_prefix}{wrapper_cmd}${{cl_chdir}}{cl_from_dir} /nologo $cflags /c $cl_src /Fo${{cl_up}}$out /Fd${{cl_up}}$pdb"
             f" && $python ${{label_up}}tools/label-objects.py ${{label_up}}$label_target ${{label_up}}$out",
             description="CL $out",
         )
@@ -1115,7 +1115,7 @@ def generate_build_ninja(
         n.comment("Precompiled header (MSVC /Yc)")
         n.rule(
             name="cl_pch",
-            command=f"${{env}}{cl6_env}{cl_prefix}$cl_pch_wrapper ${{cl_chdir}}{cl_from_dir} /nologo $cflags /Yc$pch_header /Fp$out /c $cl_src /Fo$pch_obj",
+            command=f"${{cl_cwd}}${{env}}{cl6_env}{cl_prefix}$cl_pch_wrapper ${{cl_chdir}}{cl_from_dir} /nologo $cflags /Yc$pch_header /Fp$out /c $cl_src /Fo$pch_obj",
             description="PCH $out",
         )
         n.newline()
@@ -1600,8 +1600,12 @@ def generate_build_ninja(
                         unit_variables["cl_chdir"] = f"-C {cl_dir} "
                     elif is_windows() and wrapper is None:
                         unit_variables["cl_cd"] = f"{'' if config.cl6_map else CHAIN}cd /d {cl_dir} && "
+                    elif wrapper is not None and not is_windows():
+                        # Wine has no working-directory option; change directory in the shell
+                        # before the wrapper runs so cl resolves relative paths from cl_dir.
+                        unit_variables["cl_cwd"] = f"cd {shlex.quote(cl_dir)} && "
                     else:
-                        sys.exit(f"{obj.name}: cl_dir needs wibo, or cl run natively on Windows")
+                        sys.exit(f"{obj.name}: cl_dir needs wibo, a Wine wrapper, or cl run natively on Windows")
                     unit_variables["cl_up"] = os.path.join(os.path.relpath(".", cl_dir), "")
                     dir_cflags = list(all_cflags)
                     for i, flag in enumerate(dir_cflags[:-1]):
@@ -1625,8 +1629,8 @@ def generate_build_ninja(
                     cl_rule = "cl_label"
                     label_target = Path(target_obj)
                     unit_variables["label_target"] = serialize_path(label_target)
-                    # cl run in cl_dir through cd /d leaves the label step there too.
-                    if unit_variables.get("cl_cd"):
+                    # cl run in cl_dir through cd /d or $cl_cwd leaves the label step there too.
+                    if unit_variables.get("cl_cd") or unit_variables.get("cl_cwd"):
                         unit_variables["label_up"] = unit_variables["cl_up"]
                     unit_implicit = [
                         *unit_implicit,
