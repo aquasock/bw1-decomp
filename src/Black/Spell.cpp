@@ -35,3 +35,13 @@ float Spell::GetUpdateOfBoredomValue(Reaction* reaction, GameThingWithPos* react
 {
 	return GameThingWithPos::GetUpdateOfBoredomValue(reaction, reactor);
 }
+
+void Spell::GetMovementDirection(LHPoint* direction)
+{
+	*direction = *(LHPoint*)&field_0x2c;
+}
+
+bool32_t Spell::IsHumanPlayerCasting()
+{
+	return field_0x4c;
+}

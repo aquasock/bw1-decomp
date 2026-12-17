@@ -142,7 +142,7 @@ public:
 	// BW1W120 0055cdb0 BW1M119 013b9b50
 	virtual float GetLife() { return Life; }
 	// BW1W120 00721340 BW1M119 0151e340
-	virtual void GetMovementDirection(LHPoint* param_1);
+	virtual void GetMovementDirection(LHPoint* direction);
 	// BW1W120 007202b0 BW1M119 01520410
 	virtual IMPRESSIVE_TYPE GetImpressiveType();
 	// BW1W120 0055cf20 BW1M119 013ba070
