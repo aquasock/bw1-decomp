@@ -73,7 +73,7 @@ rules:
 | Why does MSVC 7.0 `/Yc` fail under wibo, and how is the LHLog PCH built? | COMP | COMP-001 |
 | Why do the 1.20/1.30 LHLog units need `/Yu`, and what did it fix? | COMP | COMP-002 |
 | How does `project.py` build an MSVC 7.0 PCH with `cl_dir`? | TOOL | TOOL-001 |
-| Why do LHGenLog/LHVersion still not flip after the PCH fix? | COMP | COMP-003 |
+| How do LHGenLog/LHVersion link from their compiled objects after the PCH fix? | COMP | COMP-003 |
 | Can the whole Linux build run under Wine instead of wibo, and how does a Wine cl_dir unit work? | TOOL | TOOL-002 |
 | Does /YX under Wine fix the pch=False exception units? | COMP | COMP-004 |
 
@@ -85,9 +85,10 @@ rules:
 COMP-001: "MSVC 7.0 /Yc calls CryptAcquireContextA, which wibo 1.2.0 does not export, so the 1.20/1.30 LHLog PCH is built with Wine while /Yu units stay on wibo"
 COMP-002: "MSVC 7.0 /Yu gives the LHLog units the target .bss reverse-first-mention layout, and LHAssert matches in BW1W120 and BW1W130"
 TOOL-001: "project.py builds an MSVC 7.0 PCH under Wine, supports cl_dir with /Yu, and maps the PCH path to itself in CL6_MAP so c2.dll can reopen it"
-COMP-003: "MSVC 7.0 optimized compiles defer functions with unresolved forward calls; LHGenLog and LHVersion target objects also carry .text$x pad symbols missing from the current sources"
+COMP-003: "MSVC 7.0 compiles LHGenLog/LHVersion sections out of target order; reordering the COFF .text and .rdata sections to symbols.txt order (reorder_sections) plus the LHLogDebugBreak static fold makes both units Matching in BW1W120 and BW1W130"
 TOOL-002: "configure.py --wrapper wine builds BW1W120 and BW1W130 matching (16 files OK each); project.py runs cl_dir units under Wine with a POSIX shell cd (cl_cwd), since Wine has no working-directory option"
 COMP-004: "Wine runs MSVC 6.5 /YX, but standalone /YX compiles of the pch=False NonMatching units give the same hash-order static layout as a compile without the PCH, not their target layouts"
+TOOL-003: "tools/reorder-object-sections.py and the project.py reorder_sections option sort a compiled COFF object's .text and .rdata sections to symbols.txt address order after the fold step"
 ```
 
 ---
@@ -123,16 +124,17 @@ COMP-004: "Wine runs MSVC 6.5 /YX, but standalone /YX compiles of the pch=False 
 
 - record_id: COMP-003
   topic_id: COMP
-  title: "MSVC 7.0 optimized compiles defer forward-called functions and LHGenLog/LHVersion have missing .text$x pads"
-  status: INFERRED
+  title: "MSVC 7.0 optimized compiles emit sections out of target order; section reorder makes LHGenLog and LHVersion match"
+  status: VERIFIED
   verified_date: 2026-12-17
-  statement: "With cl 13.00.9466, /O2 /Og /Ob1 /MT /Z7 compiles of small test translation units emit functions whose callees are defined later in the source after the visible functions (a caller of a forward-defined function moved to the end of the section order), while /Od keeps source order. LHGenLog's compiled object has one call-graph SCC of seven functions: CreateLogTextT, RawLogT, LogWin32ErrorT, LogWin32ErrorS, GetFileName, SetLocalError and VCreateLogText. The target order puts them at CreateLogTextT, RawLogT, LogWin32ErrorT, LogWin32ErrorS, GetFileName, SetLocalError, VCreateLogText; the compiled object puts them at VCreateLogText, ..., CreateLogTextT, LogWin32ErrorT, LogWin32ErrorS, GetFileName, SetLocalError, RawLogT. Simple reordering of the source definitions to target order, or to the BW1W110 target order with GetTimeString moved, did not reproduce the 1.20 target order. LHGenLog and LHVersion also have target .text$x pad symbols (pad_00_10014065_text, pad_00_10014085_text, pad_00_100140A8_text) whose bytes are absent from the current compiled section layout: target LHGenLog has four .text$x sections (0xb, 0x15, 0xb, 0x15) and three .xdata$x sections (0x8, 0x24, 0x1c), while compiled has two 0x15 .text$x sections and two 0x24 .xdata$x sections."
-  consequence: "LHGenLog (99.58% code, 100% data) and LHVersion (99.92% code, 100% data) stay NonMatching: flipping either changes LHLog.dll and fails its build.sha1 hash. Matching them needs a source/object ordering model for MSVC 7.0 (the forward-call deferral and SCC ordering are not simple topological order) plus the missing .text$x/.xdata$x shape, not just the PCH fix."
+  statement: "With cl 13.00.9466, /O2 /Og /Ob1 /MT /Z7 compiles of small test translation units emit functions whose callees are defined later in the source after the visible functions (a caller of a forward-defined function moved to the end of the section order), while /Od keeps source order; the LHGenLog compiled call graph has one seven-function SCC whose target order differs from the emitted order. The linker places each compiled function's COMDAT section by its position in the source object, so the compiled object must have its .text and .rdata sections in the target symbol address order before linking. Sorting the compiled .text and .rdata section headers to the addresses in config/<version>/LHLog/symbols.txt (without touching section data or relocations), then folding the compiled LHVersion's static ?LHLogDebugBreak@@YAXXZ copy onto LogUtils' copy, makes the linked LHLog.dll for both BW1W120 and BW1W130 byte-identical to orig/<version>/LHLogR.dll (SHA-1 3c42f20350da2c54eb1ba0a61829b94d9883669a for 1.20). Target .text$x pad symbols pad_00_10014065_text, pad_00_10014085_text and pad_00_100140A8_text are the linker's 0xCC fill between separately aligned compiled .text$x COMDAT sections, not compiler-emitted bytes to add to the source; the linked image reproduces them once the section order is right."
+  consequence: "LHGenLog and LHVersion are Matching in configure.py with reorder_sections=True; configure.py adds ?LHLogDebugBreak@@YAXXZ to config.icf_static_folds['LHLog'] for BW1W120 and BW1W130, and tools/project.py runs tools/reorder-object-sections.py after the fold step for units with that option. Do not reorder the source definitions to chase MSVC 7.0's optimized emission order; keep the target address order as the object-layout transform."
   sources:
-    - "tools/decomp-diff.py --unit LHGenLog and --unit LHVersion output in .ai/core-log.md entries 3 and 5"
-    - "config/BW1W120/LHLog/symbols.txt pad_00_10014065_text, pad_00_10014085_text, pad_00_100140A8_text"
-    - "MSVC 7.0 cl.exe (build/compilers/MSVC/7.0) local test compiles and object section dumps on 2026-12-17"
-  verification: "Inferred from local compiler experiments and object dumps on 2026-12-17; test files and probe scripts are under /tmp and were not committed. The exact deferral/SCC emission rule and the origin of the target .text$x pads remain unverified."
+    - "tools/reorder-object-sections.py, tools/project.py (reorder_sections rule/option), configure.py (LHLog objects and icf_static_folds)"
+    - "config/BW1W120/LHLog/symbols.txt and config/BW1W130/LHLog/symbols.txt"
+    - "docs/msvc7_lhlog_order.md"
+    - ".ai/core-log.md entries 3, 5 and 6"
+  verification: "Verified 2026-12-17 by compiling LHGenLog and LHVersion with MSVC 7.0 through Wine, reordering their folded objects' .text and .rdata sections, and running ninja build/BW1W120/ok and build/BW1W130/ok (16 files OK each, LHLog.dll SHA-1 matches). Revised 2026-12-17 (core-log entry 6): the NonMatching blocker from entry 3 is resolved by the object section reorder and LHLogDebugBreak fold; the pad symbols are explained as linker fill and need no source symbols."
 
 - record_id: TOOL-001
   topic_id: TOOL
@@ -140,7 +142,7 @@ COMP-004: "Wine runs MSVC 6.5 /YX, but standalone /YX compiles of the pch=False 
   status: VERIFIED
   verified_date: 2026-12-17
   statement: "MSVC 7.0's c2.dll reopens the PCH file through the canonical path kept by c1xx; with CL6_MAP that becomes the original tree's C:\\Black path, and wibo/wine fail to open it (CreateFileA filename c:\\black\\build\\bw1w120\\src\\lionhead\\lhlog\\ver4.0\\lhlogpch.pch -> ENOENT). Adding a CL6_MAP pair mapping the PCH output file path to itself as a Z: host path makes the PCH build under Wine and the /Yu unit compile under wibo succeed. tools/project.py passes cl_pch_wrapper for the PCH edge, permits PCH with cl_dir (adding /FI, /Yu and a cl_up-relative /Fp after the dir-cflags rewrite), and adds the per-unit PCH-file CL6_MAP override for cl6+cl_dir+PCH units."
-  consequence: "MSVC 7.0 LHLog units can build from within their directory with /Yu; future 1.20/1.30 MSVC 7.0 PCH users must keep the Wine PCH wrapper and the PCH-file CL6_MAP pair."
+  consequence: "MSVC 7.0 LHLog units can build from within their directory with /Yu; future 1.20/1.30 MSVC 7.0 PCH users must keep the Wine PCH wrapper and the PCH-file CL6_MAP pair. LHLog's only remaining NonMatching unit is LogUtils."
   sources:
     - "tools/project.py (cl_pch rule, pch variables, cl_dir branch, cl6_overrides PCH path)"
     - "configure.py (PrecompiledHeader wrapper parameter, lhlog_pch)"
@@ -160,6 +162,20 @@ COMP-004: "Wine runs MSVC 6.5 /YX, but standalone /YX compiles of the pch=False 
     - "docs/msvc6_pch.md section 2"
     - ".ai/core-log.md entry 4"
   verification: "Verified 2026-12-17 with full ninja build/BW1W120/ok and build/BW1W130/ok under --wrapper wine (16 files OK each), then the same two builds with the default wibo configuration (16 files OK each)."
+
+- record_id: TOOL-003
+  topic_id: TOOL
+  title: "tools/project.py reorder_sections option runs tools/reorder-object-sections.py after fold for a compiled COFF unit"
+  status: VERIFIED
+  verified_date: 2026-12-17
+  statement: "Object option reorder_sections=True adds a reorder_sections ninja rule that runs python tools/reorder-object-sections.py <module>/symbols.txt <in.o> <out.o> on the unit's folded object. The tool sorts the object's .text and .rdata section headers by their primary symbol's address in symbols.txt, keeps unmatched sections in their original relative order, remaps symbol and COMDAT-association section indices, and copies section data and relocations without changes. configure.py sets reorder_sections=True on Lionhead/LHLog/ver4.0/LHGenLog.cpp and LHVersion.cpp."
+  consequence: "A compiled MSVC 7.0 unit whose compiler emission order differs from the target can still be linked from source when its functions and read-only data are sorted to the target order; the optional fold step runs before the reorder, so the reorder sees the folded object."
+  sources:
+    - "tools/reorder-object-sections.py"
+    - "tools/project.py (Object option, reorder_sections rule, build edge after fold)"
+    - "configure.py (LHGenLog.cpp and LHVersion.cpp Object options)"
+    - ".ai/core-log.md entry 6"
+  verification: "Verified 2026-12-17 on BW1W120 and BW1W130: ninja build/BW1W120/ok and build/BW1W130/ok both report 16 files OK after removing the stale fold objects and regenerating them through the new reorder edge."
 
 - record_id: COMP-004
   topic_id: COMP

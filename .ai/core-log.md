@@ -150,3 +150,36 @@ None.
 - User Test: N/A
 
 ---
+
+## 6 COMMIT Unreleased 2026-12-17T11:20:16-07:00
+
+#### Coming From:
+
+Unreleased c8adddd3
+
+#### Purpose:
+
+Make the MSVC 7.0 LHGenLog and LHVersion units link from their compiled objects by reproducing the target section order and removing the duplicate LHLogDebugBreak COMDAT.
+
+#### Outcome:
+
+Implemented `tools/reorder-object-sections.py` and a `reorder_sections=True` Object option in `tools/project.py` that runs it after the fold step, sorting the compiled COFF object's `.text` and `.rdata` section headers to the target symbol address order without changing section data or relocations; `configure.py` now sets that option on LHGenLog and LHVersion, flips both to `Matching`, and adds `?LHLogDebugBreak@@YAXXZ` to `config.icf_static_folds["LHLog"]` for BW1W120 and BW1W130 so the fold removes LHVersion's duplicate copy before reordering. `ninja build/BW1W120/ok` and `ninja build/BW1W130/ok` both report `16 files OK`, with LHLog.dll matching the original `3c42f20350da2c54eb1ba0a61829b94d9883669a`; the 1.00/1.10/Creature Isle builds were not testable here because their original DLLs are not present. The target `.text$x` pad symbols were confirmed to be linker 0xCC fill between separately aligned compiled `.text$x` COMDAT sections rather than missing compiler output. `docs/msvc7_lhlog_order.md` records the mechanism. The core-syntax audit re-read `.ai/core.md` and `.ai/core-syntax.md`, inspected the complete `.ai/` diff, confirmed `.ai/core.md` was unchanged, validated the revised COMP-003 and TOOL-003 records and entry 6's six sections, Status values and trailing `---`, and confirmed the log has 6 of 100 entries.
+
+#### Next Steps:
+
+Evaluate the remaining NonMatching LHLog unit, LogUtils, and verify whether the 1.00/1.10/Creature Isle builds accept the same `reorder_sections` treatment when their original binaries are available.
+
+#### Files Modified:
+
+- configure.py
+- docs/msvc7_lhlog_order.md
+- tools/project.py
+- tools/reorder-object-sections.py
+
+#### Status:
+
+- Build: PASS
+- Deployment: N/A
+- User Test: N/A
+
+---

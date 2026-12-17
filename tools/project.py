@@ -94,6 +94,9 @@ class Object:
             # (tools/label-objects.py) right after cl, so symbols.txt need not follow cl's
             # numbering. None takes ProjectConfig.label_objects.
             "label_objects": None,
+            # Reorder the compiled object's .text and .rdata sections to the target symbol
+            # address order (tools/reorder-object-sections.py) after the fold step.
+            "reorder_sections": False,
             "progress_category": None,
             "scratch_preset_id": None,
             "shift_jis": None,
@@ -1135,6 +1138,13 @@ def generate_build_ninja(
             description="FOLD $out",
         )
         n.newline()
+        n.comment("Reorder a recompiled unit's .text and .rdata sections to the target symbol address order")
+        n.rule(
+            name="reorder_sections",
+            command=f"$python tools/reorder-object-sections.py $symbols $in $out",
+            description="REORDER $out",
+        )
+        n.newline()
 
         if gnu_as_cmd:
             n.comment("Assemble asm")
@@ -1886,6 +1896,20 @@ def generate_build_ninja(
                         },
                     )
                     built_obj_path = folded
+                if obj.options.get("reorder_sections") and built_obj_path is not None:
+                    config_dir = config.config_path.parent
+                    if link_step.module_id != 0:
+                        config_dir = config_dir / link_step.name
+                    symbols_path = config_dir / "symbols.txt"
+                    reordered = built_obj_path.with_suffix(".reordered.o")
+                    n.build(
+                        outputs=reordered,
+                        rule="reorder_sections",
+                        inputs=built_obj_path,
+                        implicit=[symbols_path],
+                        variables={"symbols": serialize_path(symbols_path)},
+                    )
+                    built_obj_path = reordered
                 # Use the source-built object
                 link_step.add(built_obj_path)
             elif obj_path is not None:
