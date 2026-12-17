@@ -148,17 +148,17 @@ public:
 	// BW1W120 00529290 BW1M119 inlined
 	virtual bool32_t IsTouching(const MapCoords& param_1);
 	// BW1W120 005299e0 BW1M119 010d75b0
-	virtual bool32_t ValidForLockedSelectProcess(GInterfaceStatus* param_1);
+	virtual bool32_t ValidForLockedSelectProcess(GInterfaceStatus* status);
 	// BW1W120 00529900 BW1M119 010d7630
 	virtual bool32_t NetworkFriendlyStartLockedSelect(GInterfaceStatus* param_1);
 	// BW1W120 00529a20 BW1M119 010d7520
-	virtual bool32_t NetworkUnfriendlyLockedSelect(ControlHandUpdateInfo* param_1);
+	virtual bool32_t NetworkUnfriendlyLockedSelect(ControlHandUpdateInfo* info);
 	// BW1W120 00529a60 BW1M119 010d7420
 	virtual bool32_t NetworkUnfriendlyEndLockedSelect();
 	// BW1W120 00529af0 BW1M119 010d73a0
 	virtual bool32_t NetworkFriendlyEndLockedSelect(GInterfaceStatus* param_1);
 	// BW1W120 00528ef0 BW1M119 010d89d0
-	virtual bool32_t ValidForPlaceInHand(GInterfaceStatus* param_1);
+	virtual bool32_t ValidForPlaceInHand(GInterfaceStatus* status);
 	// BW1W120 00529520 BW1M119 010d7e60
 	virtual bool32_t InterfaceSetInMagicHand(GInterfaceStatus* param_1);
 	// BW1W120 00528040 BW1M119 010db0b0

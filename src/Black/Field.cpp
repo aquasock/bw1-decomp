@@ -2,6 +2,7 @@
 #include "Field.h"
 
 #include "Town.h"
+#include "Creature.h"
 
 #include "ColourConstants.h" /* For White */
 #include "FieldTypeInfo.h"
@@ -13,6 +14,12 @@
 #include "PSysGlobal.h"
 
 GFieldTypeInfo GFieldTypeInfo::Infos[FIELD_INFO_TYPE_LAST];
+
+GBaseInfo* GFieldTypeInfo::GetBaseInfo(uint32_t& info_count)
+{
+	info_count = 2;
+	return Infos;
+}
 
 bool32_t GFieldTypeInfo::IsOkToCreateAtPos(const MapCoords& coords, float y_angle, float scale) const
 {
@@ -287,4 +294,14 @@ bool32_t Field::Built()
 	bool32_t built = Abode::Built();
 	RequestChangeTexture(this);
 	return built;
+}
+
+bool32_t Field::CreatureMustAvoid(Creature* creature)
+{
+	if (creature == NULL)
+	{
+		return false;
+	}
+	bool notScripted = ((uint16_t)~creature->Flags & GAME_THING_WITH_POS_FLAG_CONTROLLED_BY_SCRIPT) != false;
+	return notScripted && IsOnFire();
 }
