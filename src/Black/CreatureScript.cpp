@@ -127,6 +127,12 @@ void Creature::PrepareCreatureForScriptedAction(int stop_moving)
 
 const float MoveToPosBaseDistance = 22.0f;
 const float MoveToPosDistanceScale = 0.7f;
+const float MoveToPosDistanceScale2 = 0.7f;
+
+inline float GetMoveToPosDistanceScale2()
+{
+	return MoveToPosDistanceScale2;
+}
 
 void Creature::ScriptMoveToPos(LHPoint* pos, float speed)
 {

@@ -80,6 +80,7 @@ rules:
 | How does RegistryRetrieveVal in LogUtils match all five versions? | COMP | COMP-005 |
 | Why does villagernames need reorder_sections and how does the reorder tool handle it? | COMP | COMP-009 |
 | How does GJSpline reproduce the 4-byte link padding before its .bss? | COMP | COMP-010 |
+| How do CreatureScript's extra 0.7f constant, string COMDATs and 1.30 symbol/padding fixes fit together? | COMP | COMP-011 |
 
 ---
 
@@ -99,6 +100,7 @@ COMP-007: "ScriptMisc has an unnamed 4-byte .bss slot from an unreferenced Unuse
 COMP-008: "VillagerCivic needs VillagerCivicThousand/ClearAreaSearchStep declaration order before GameTimeConstants.h, the VillagerCivicThousand and BuildingSiteFootpathDistance symbols.txt names, and shared COMDAT marks to match"
 COMP-009: "villagernames matches with reorder_sections: the vftable COMDAT (+4 symbol) must precede the plain _CellSize .rdata; reorder-object-sections.py now filters target addresses by splits/unit and subtracts the symbol offset, and 1.30 needs four padding_bytes rows"
 COMP-010: "GJSpline needs a 4-byte unnamed .bss slot before its symbols to recreate the link alignment padding (OneOverLogHalf at +4, total 20 bytes) and six 1.30 padding_bytes rows; then it matches"
+COMP-011: "CreatureScript matches with MoveToPosDistanceScale2 (0.7f, forced by an uncalled inline accessor), comdat marks for its strings/RTTI/SubArgument COMDATs, the 1.30 ScriptTurnOnDesireAndMakeItMaximum symbol corrected to function 0x30, and the 1.20/1.30 padding_bytes rows"
 ```
 
 ---
@@ -289,6 +291,21 @@ COMP-010: "GJSpline needs a 4-byte unnamed .bss slot before its symbols to recre
     - "docs/msvc6_data_order.md"
     - ".ai/core-log.md entry 12"
   verification: "Verified 2026-12-17 by compiling GJSpline and checking the bss symbol offsets (OneOverLogHalf +4, Unused +8, materials +12/+16) and by ninja build/BW1W120/ok and ninja build/BW1W130/ok both reporting 16 files OK; the same 4-byte gap was checked in the symbol/split ranges of all five versions."
+
+- record_id: COMP-011
+  topic_id: COMP
+  title: "CreatureScript matches with the extra 0.7f constant, string COMDAT marks, and 1.30 symbols/padding"
+  status: VERIFIED
+  verified_date: 2026-12-17
+  statement: "The target CreatureScript .rdata holds seven 4-byte internal constants in all versions: MaxFloat, AttitudeFeedbackDecay, NumDaysInYear, SecondsInDay, MoveToPosBaseDistance (22.0f), MoveToPosDistanceScale (0.7f) and a second unnamed 0.7f slot at the end of the range (for example lbl_008D15C8 in 1.20, lbl_008D65D0 in 1.30, and the last 4 bytes of the 12-byte lbl_008103F0 in 1.00). Adding `const float MoveToPosDistanceScale2 = 0.7f;` plus an uncalled inline accessor `GetMoveToPosDistanceScale2` emits the slot in plain .rdata with no code change, and the split entries are named `_MoveToPosDistanceScale2` (and the 1.00 range is split into `_MoveToPosBaseDistance`, `_MoveToPosDistanceScale`, `_MoveToPosDistanceScale2` at 0x008103F0/4/8). The 1.20 unit has a 5-byte SafeDisc call padding at 0x004F660B (`e869b2f0ff`). In 1.30 the target's `?ScriptTurnOnDesireAndMakeItMaximum@Creature@@QAEXW4CREATURE_DESIRES@@@Z` was mis-typed as an object size 4 at 0x004F8CE0 before `fn_004F8CE0` size 0x30; changing the symbol to a function of size 0x30 and removing the duplicate fn symbol matches the compiled function. The 1.30 target also has nine padding chunks: 13 bytes at 0x004F8973 after the SecondsPerYear initializer's ret (inside the 0x20-byte _$E_004F8960 slot), and 5/8/15/12/8/7/13/13 bytes at 0x004F899B, 0x004F8BD8, 0x004F8CB1, 0x004F8EE4, 0x004F91B8, 0x004F9299, 0x004F9383 and 0x004F9493. Compiled strings, RTTI and SubArgument vftables/functions need comdat marks in config/BW1W120/symbols.txt and config/BW1W130/symbols.txt; tools/mark-shared-comdats.py --version V --unit CreatureScript --apply added them (17 entries in 1.20, 15 in 1.30). Both ninja build/BW1W120/ok and ninja build/BW1W130/ok report 16 files OK."
+  consequence: "CreatureScript is Matching in configure.py; keep the extra 0.7f constant with its inline accessor, the shared COMDAT marks, the corrected 1.30 ScriptTurnOnDesireAndMakeItMaximum symbol, and the 1.20/1.30 padding rows. An unnamed repeated const slot can be reproduced with a duplicate const declaration forced by an uncalled inline accessor; a 1.30 symbol mis-typed as a 4-byte object before a fn_ symbol should be corrected to a function entry."
+  sources:
+    - "src/Black/CreatureScript.cpp"
+    - "config/BW1W100/symbols.txt, config/BW1W110/symbols.txt, config/BW1W120/symbols.txt, config/BW1W130/symbols.txt, config/BW1WCI/symbols.txt"
+    - "config/BW1W120/padding.txt, config/BW1W130/padding.txt"
+    - "docs/msvc6_data_order.md"
+    - ".ai/core-log.md entry 13"
+  verification: "Verified 2026-12-17 with decomp-diff object section comparisons and ninja build/BW1W120/ok and ninja build/BW1W130/ok both reporting 16 files OK; 1.00/1.10/Creature Isle were not linked because their original executables are absent locally, but their split/symbol layouts were updated to the same seven-constant shape."
 
 ---
 

@@ -1561,6 +1561,15 @@
 0x004F843B call_rel32 0x00403C49  # CreatureRespond
 0x004F85FB call_rel32 0x00403C49  # CreatureRespond
 0x004F86C3 padding_bytes 5d33c05b81c4ac000000c20800  # CreatureRespond
+0x004F8973 padding_bytes ddd85fb801000000e943fdffff  # CreatureScript
+0x004F899B padding_bytes e8a9b2f0ff  # CreatureScript
+0x004F8BD8 padding_bytes ead200e9bbfdffff  # CreatureScript
+0x004F8CB1 padding_bytes e8028a00005f5e5d5b83e918ffffff  # CreatureScript
+0x004F8EE4 padding_bytes 00005f5e5d5b83c410c20400  # CreatureScript
+0x004F91B8 padding_bytes ff5e83e924fdffff  # CreatureScript
+0x004F9299 padding_bytes 5b83e918ffffff  # CreatureScript
+0x004F9383 padding_bytes 00e83e8300005f5e5d5bc20400  # CreatureScript
+0x004F9493 padding_bytes 00e8548200005f5ee9e3feffff  # CreatureScript
 0x004F9A23 padding_bytes 008b068bceff50085f5ec20400  # CreatureShowLesson
 0x004F9A4B call_rel32 0x00403C49  # CreatureShowLesson
 0x004F9AC8 padding_bytes ead200ffffffffc3  # CreatureShowLesson

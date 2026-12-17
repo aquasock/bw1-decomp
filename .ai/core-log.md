@@ -394,3 +394,42 @@ Run full BW1W100, BW1W110 and BW1WCI builds when their remaining original files 
 - User Test: N/A
 
 ---
+
+## 13 COMMIT Unreleased 2026-12-17T16:00:56-07:00
+
+#### Coming From:
+
+Unreleased 3a35e1d5
+
+#### Purpose:
+
+Close the CreatureScript unit by reproducing its extra unnamed 0.7f constant, shared COMDATs, 1.30 symbol typing and SafeDisc padding runs.
+
+#### Outcome:
+
+Made `Black/CreatureScript.cpp` Matching. Added `const float MoveToPosDistanceScale2 = 0.7f;` with an uncalled inline accessor `GetMoveToPosDistanceScale2` so the compiler emits the target's seventh `.rdata` constant (the unnamed slot at the end of the unit's constant block) without changing code; named that slot `_MoveToPosDistanceScale2` in the 1.10/1.20/1.30 symbol files and split 1.00's 12-byte `lbl_008103F0` into `_MoveToPosBaseDistance`, `_MoveToPosDistanceScale` and `_MoveToPosDistanceScale2`, and added the same seven constant symbols for Creature Isle's previously unnamed 0x008FF838..0x008FF854 range. Corrected 1.30's mis-typed `?ScriptTurnOnDesireAndMakeItMaximum@Creature@@QAEXW4CREATURE_DESIRES@@@Z` entry from a 4-byte object at 0x004F8CE0 to a 0x30-byte function and removed the duplicate `fn_004F8CE0` line. Added the 1.20 padding row at 0x004F660B (`e869b2f0ff`) and nine 1.30 padding chunks (0x004F8973 13B, 0x004F899B 5B, 0x004F8BD8 8B, 0x004F8CB1 15B, 0x004F8EE4 12B, 0x004F91B8 8B, 0x004F9299 7B, 0x004F9383 13B and 0x004F9493 13B). Applied `tools/mark-shared-comdats.py --version BW1W120 --unit CreatureScript --apply` (17 entries) and the same for BW1W130 (15 entries) to mark the compiled strings, RTTI and SubArgument vftable/function COMDATs. Final `ninja build/BW1W120/ok` and `ninja build/BW1W130/ok` both report `16 files OK`. Documented the duplicate-constant finding in `docs/msvc6_data_order.md`, revised `.ai/core-reference.md` with COMP-011 and its routing entry, and the core-syntax audit re-read `.ai/core.md` and `.ai/core-syntax.md`, inspected the complete `.ai/` diff, confirmed `.ai/core.md` was unchanged, validated entry 13's six sections, Status values and trailing `---`, and confirmed the log has 13 of 100 entries.
+
+#### Next Steps:
+
+Run the 1.00, 1.10 and Creature Isle executable builds when their remaining original files are available to confirm the CreatureScript constant, symbol and padding updates, then continue with the next NonMatching unit.
+
+#### Files Modified:
+
+- config/BW1W100/symbols.txt
+- config/BW1W110/symbols.txt
+- config/BW1W120/padding.txt
+- config/BW1W120/symbols.txt
+- config/BW1W130/padding.txt
+- config/BW1W130/symbols.txt
+- config/BW1WCI/symbols.txt
+- configure.py
+- docs/msvc6_data_order.md
+- src/Black/CreatureScript.cpp
+
+#### Status:
+
+- Build: PASS
+- Deployment: N/A
+- User Test: N/A
+
+---

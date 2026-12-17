@@ -78,3 +78,15 @@ before the used statics makes the compiler reserve a 4-byte unnamed slot at the 
 unit's `.bss` (OneOverLogHalf moves to +4, the unit size grows from 16 to 20 bytes), which
 reproduces the target padding at the front without introducing a symbol into the image; the
 same 4-byte gap exists in 1.00, 1.10, 1.30 and Creature Isle.
+
+## A second identical constant in a unit's `.rdata` [measured]
+
+A unit can contain two internal-linkage `const float` definitions with the same value, and cl6
+emits one slot per declaration; nameless split entries (`lbl_...`) often hide one of them.
+BW1W120 `Black/CreatureScript.cpp` has `MaxFloat`, `AttitudeFeedbackDecay`, the `GameTimeConstants.h`
+pair, `MoveToPosBaseDistance` (22.0f) and `MoveToPosDistanceScale` (0.7f), then a fourth 0.7f slot
+`lbl_008D15C8` before the next unit. Adding `const float MoveToPosDistanceScale2 = 0.7f;` with an
+uncalled inline accessor (`GetMoveToPosDistanceScale2`) makes cl6 emit that last slot in the unit's
+plain `.rdata` without adding code, and naming the split entry `_MoveToPosDistanceScale2` makes the
+object and link match. The same extra slot exists in 1.00, 1.10 and 1.30 at the end of the unit's
+`.rdata` range (in 1.00 it is the last 4 bytes of the three-word `lbl_008103F0`).
