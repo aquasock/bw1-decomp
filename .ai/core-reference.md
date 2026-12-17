@@ -73,6 +73,7 @@ rules:
 | Why does MSVC 7.0 `/Yc` fail under wibo, and how is the LHLog PCH built? | COMP | COMP-001 |
 | Why do the 1.20/1.30 LHLog units need `/Yu`, and what did it fix? | COMP | COMP-002 |
 | How does `project.py` build an MSVC 7.0 PCH with `cl_dir`? | TOOL | TOOL-001 |
+| Why do LHGenLog/LHVersion still not flip after the PCH fix? | COMP | COMP-003 |
 
 ---
 
@@ -82,6 +83,7 @@ rules:
 COMP-001: "MSVC 7.0 /Yc calls CryptAcquireContextA, which wibo 1.2.0 does not export, so the 1.20/1.30 LHLog PCH is built with Wine while /Yu units stay on wibo"
 COMP-002: "MSVC 7.0 /Yu gives the LHLog units the target .bss reverse-first-mention layout, and LHAssert matches in BW1W120 and BW1W130"
 TOOL-001: "project.py builds an MSVC 7.0 PCH under Wine, supports cl_dir with /Yu, and maps the PCH path to itself in CL6_MAP so c2.dll can reopen it"
+COMP-003: "MSVC 7.0 optimized compiles defer functions with unresolved forward calls; LHGenLog and LHVersion target objects also carry .text$x pad symbols missing from the current sources"
 ```
 
 ---
@@ -114,6 +116,19 @@ TOOL-001: "project.py builds an MSVC 7.0 PCH under Wine, supports cl_dir with /Y
     - "tools/project.py and configure.py changes from core-log entry 2"
     - ".ai/core-log.md entry 2"
   verification: "Verified 2026-12-17 by object symbol tables, ninja build/BW1W120/ok (16 files OK, runblack.exe bccccbd3...) and ninja build/BW1W130/ok (16 files OK, runblack.exe 46ce1c49...); decomp-regress report refreshed and LHAssert complete_code/complete_data 0 -> 100%."
+
+- record_id: COMP-003
+  topic_id: COMP
+  title: "MSVC 7.0 optimized compiles defer forward-called functions and LHGenLog/LHVersion have missing .text$x pads"
+  status: INFERRED
+  verified_date: 2026-12-17
+  statement: "With cl 13.00.9466, /O2 /Og /Ob1 /MT /Z7 compiles of small test translation units emit functions whose callees are defined later in the source after the visible functions (a caller of a forward-defined function moved to the end of the section order), while /Od keeps source order. Reordering LHGenLog.cpp definitions to the target address order did not produce the target function order: CreateLogTextT, RawLogT, LogWin32ErrorT and other forward callers were deferred, and the target order contains caller-before-callee pairs (CreateLogTextT -> VCreateLogText, RawLogT -> SetLocalError, LogWin32ErrorT -> SetLocalError). LHGenLog and LHVersion also have target .text$x pad symbols (pad_00_10014065_text, pad_00_10014085_text, pad_00_100140A8_text) whose bytes are absent from the current compiled objects' section layout."
+  consequence: "LHGenLog (99.58% code, 100% data) and LHVersion (99.92% code, 100% data) stay NonMatching: flipping either changes LHLog.dll and fails its build.sha1 hash. Matching them needs a source/object ordering model for MSVC 7.0 plus the .text$x pad layout, not just the PCH fix."
+  sources:
+    - "tools/decomp-diff.py --unit LHGenLog and --unit LHVersion output in .ai/core-log.md entry 3"
+    - "config/BW1W120/LHLog/symbols.txt pad_00_10014065_text, pad_00_10014085_text, pad_00_100140A8_text"
+    - "MSVC 7.0 cl.exe (build/compilers/MSVC/7.0) local test compiles on 2026-12-17"
+  verification: "Inferred from local compiler experiments and object dumps on 2026-12-17; test files are under /tmp and were not committed. The exact deferral trigger and the origin of the target .text$x pads remain unverified."
 
 - record_id: TOOL-001
   topic_id: TOOL

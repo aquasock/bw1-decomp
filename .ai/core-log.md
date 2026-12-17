@@ -59,3 +59,33 @@ Evaluate the remaining NonMatching LHLog units (`LHGenLog`, `LHVersion`, `LogUti
 - User Test: N/A
 
 ---
+
+## 3 COMMIT Unreleased 2026-12-17T10:05:27-07:00
+
+#### Coming From:
+
+Unreleased bb9dec9
+
+#### Purpose:
+
+Evaluate the remaining NonMatching LHLog units (`LHGenLog`, `LHVersion`, `LogUtils`) against their new PCH-built objects and determine whether any can be flipped.
+
+#### Outcome:
+
+The evaluation did not produce a matching flip: trial builds with `LHGenLog` or `LHVersion` set to `Matching` changed `build/BW1W120/LHLog.dll` and failed `build.sha1`, so both were reverted and the working tree was restored to `bb9dec9` with `ninja build/BW1W120/ok` again reporting `16 files OK`. `LHGenLog` reports 99.58% code and 100% data; its target addresses differ from the current compiled emission order because MSVC 7.0 optimized compiles defer functions that call forward-defined functions (confirmed with local cl 13.00.9466 test compiles, where `/O2 /Og /Ob1` moved a forward-calling function but `/Od` kept source order), and the target has caller-before-callee pairs in `CreateLogTextT -> VCreateLogText`, `RawLogT -> SetLocalError` and `LogWin32ErrorT -> SetLocalError`; `LHGenLog` and `LHVersion` also have target `.text$x` pad symbols (`pad_00_10014065_text`, `pad_00_10014085_text`, `pad_00_100140A8_text`) whose bytes are missing from the compiled section layout. `LHVersion` reports 99.92% code and 100% data with the same missing pad and emission-order issues; `LogUtils` remains at 43.17% code with `RegistryRetrieveVal` at 96.4% and is not ready to evaluate further. The core-syntax audit re-read `.ai/core.md` and `.ai/core-syntax.md`, inspected the `.ai/` diff, confirmed `.ai/core.md` was not changed, and validated entry 3 as a six-section entry with allowed Status values and an ending `---`.
+
+#### Next Steps:
+
+Investigate the MSVC 7.0 optimized function-emission ordering rule and the target `.text$x` pad layout for `LHGenLog`/`LHVersion`, then decide whether source ordering or a post-compile object layout adjustment is the faithful approach before retrying those flips.
+
+#### Files Modified:
+
+None.
+
+#### Status:
+
+- Build: PASS
+- Deployment: N/A
+- User Test: N/A
+
+---
