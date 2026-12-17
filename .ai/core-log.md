@@ -120,3 +120,33 @@ Use the Wine wrapper for MSVC 7.0 `/YX` experiments or other Wine-only tooling w
 - User Test: N/A
 
 ---
+
+## 5 COMMIT Unreleased 2026-12-17T10:49:34-07:00
+
+#### Coming From:
+
+Unreleased 50d8031c
+
+#### Purpose:
+
+Investigate why `LHGenLog` and `LHVersion` still fail to match despite the MSVC 7.0 PCH fix by examining their call graphs, `.text$x`/`.xdata$x` layout and function-emission order.
+
+#### Outcome:
+
+The investigation did not produce a matching flip and the working tree was left clean, with `python3 configure.py --version BW1W120 && ninja build/BW1W120/ok` reporting `16 files OK`. `LHGenLog` and `LHVersion` remain `NonMatching`; both report 100% data and only their `pad_00_10014065_text`, `pad_00_10014085_text` and `pad_00_100140A8_text` `.text$x` symbols missing from the report. Object analysis showed that `LHGenLog`'s compiled call graph has one SCC of seven functions (`CreateLogTextT`, `RawLogT`, `LogWin32ErrorT`, `LogWin32ErrorS`, `GetFileName`, `SetLocalError`, `VCreateLogText`) and that the target order differs from the compiled one; target `.text$x`/`.xdata$x` sections also have a different shape (four `.text$x` sections and three `.xdata$x` sections versus two `.text$x` and two `.xdata$x` in the compiled object). MSVC 7.0 small-file probes confirmed forward-call deferral and non-simple SCC behavior, and source-block reorder probes using a temporary compile oracle did not reach the target order before the search was interrupted. The core-syntax audit re-read `.ai/core.md` and `.ai/core-syntax.md`, inspected the `.ai/` diff, confirmed `.ai/core.md` was unchanged, validated entry 5's six sections and Status values, and confirmed the log ends with `---`.
+
+#### Next Steps:
+
+Continue modeling the MSVC 7.0 function-emission order for the seven-function `LHGenLog` SCC and identify the source or compiler construct that produces the target `.text$x`/`.xdata$x` pads before retrying the `LHGenLog` and `LHVersion` flips.
+
+#### Files Modified:
+
+None.
+
+#### Status:
+
+- Build: PASS
+- Deployment: N/A
+- User Test: N/A
+
+---
