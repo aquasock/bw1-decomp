@@ -327,3 +327,37 @@ Run full BW1W100, BW1W110 and BW1WCI builds when their remaining original files 
 - User Test: N/A
 
 ---
+
+## 11 COMMIT Unreleased 2026-12-17T15:11:42-07:00
+
+#### Coming From:
+
+Unreleased 19182f5c
+
+#### Purpose:
+
+Close the villagernames unit by fixing the vftable-versus-rdata section order through the existing reorder_sections build step and restoring its 1.30 padding runs.
+
+#### Outcome:
+
+Made `Black/villagernames.cpp` Matching with `reorder_sections=True` after establishing that the target linked image places the `??_7VillagerName@@6B@` vftable COMDAT (locator at 0x0099A9B8, vtable at 0x0099A9BC) before the plain `.rdata` `_CellSize` constant at 0x0099A9C0, while the compiled object emitted CellSize first and shifted the vftable relocation by four bytes at 0x00762862. Extended `tools/reorder-object-sections.py` to rank each section by its first real symbol's target address minus the symbol's section offset (so the +4 vftable symbol ranks at its locator slot) and to accept `--splits`/`--unit` filters that restrict target addresses to the unit's `.text`/`.rdata` ranges, disambiguating repeated local names such as `_CellSize`; `tools/project.py` now passes those arguments for every `reorder_sections` unit. Added four BW1W130 SafeDisc padding rows for villagernames at 0x007675F1, 0x00767678, 0x00767747 and 0x00767B99. Final `ninja build/BW1W120/ok` and `ninja build/BW1W130/ok` both report `16 files OK`, including LHGenLog/LHVersion after removing their stale reordered objects to re-exercise the updated rule. Full 1.00/1.10/Creature Isle executable builds remain unrun because their original executables are absent locally. Revised `.ai/core-reference.md` TOOL-003 and added COMP-009, and updated `docs/msvc7_lhlog_order.md`; the core-syntax audit re-read `.ai/core.md` and `.ai/core-syntax.md`, inspected the complete `.ai/` diff, confirmed `.ai/core.md` was unchanged, validated entry 11's six sections, Status values and trailing `---`, and confirmed the log has 11 of 100 entries.
+
+#### Next Steps:
+
+Run full BW1W100, BW1W110 and BW1WCI builds when their remaining original files are available to confirm the villagernames reorder and padding changes in those versions, then continue with the next NonMatching unit.
+
+#### Files Modified:
+
+- config/BW1W130/padding.txt
+- configure.py
+- docs/msvc7_lhlog_order.md
+- tools/project.py
+- tools/reorder-object-sections.py
+
+#### Status:
+
+- Build: PASS
+- Deployment: N/A
+- User Test: N/A
+
+---

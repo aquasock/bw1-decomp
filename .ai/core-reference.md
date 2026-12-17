@@ -78,6 +78,7 @@ rules:
 | Does /YX under Wine fix the pch=False exception units? | COMP | COMP-004 |
 | Why do the 1.00/1.10/Creature Isle LHLog builds need extra symbol/fold/compiler fixes? | COMP | COMP-006 |
 | How does RegistryRetrieveVal in LogUtils match all five versions? | COMP | COMP-005 |
+| Why does villagernames need reorder_sections and how does the reorder tool handle it? | COMP | COMP-009 |
 
 ---
 
@@ -95,6 +96,7 @@ COMP-005: "RegistryRetrieveVal matches MSVC 7.0 and MSVC 6.4 targets when a non-
 COMP-006: "1.00/1.10/Creature Isle LHLog builds need VC6 SP4 symbol names, LHLogDebugBreak static fold and the 6.4 compiler for Creature Isle, then match their original DLLs"
 COMP-007: "ScriptMisc has an unnamed 4-byte .bss slot from an unreferenced UnusedStatic, and 1.30 needs a call_rel32 padding row for its matched object"
 COMP-008: "VillagerCivic needs VillagerCivicThousand/ClearAreaSearchStep declaration order before GameTimeConstants.h, the VillagerCivicThousand and BuildingSiteFootpathDistance symbols.txt names, and shared COMDAT marks to match"
+COMP-009: "villagernames matches with reorder_sections: the vftable COMDAT (+4 symbol) must precede the plain _CellSize .rdata; reorder-object-sections.py now filters target addresses by splits/unit and subtracts the symbol offset, and 1.30 needs four padding_bytes rows"
 ```
 
 ---
@@ -174,14 +176,14 @@ COMP-008: "VillagerCivic needs VillagerCivicThousand/ClearAreaSearchStep declara
   title: "tools/project.py reorder_sections option runs tools/reorder-object-sections.py after fold for a compiled COFF unit"
   status: VERIFIED
   verified_date: 2026-12-17
-  statement: "Object option reorder_sections=True adds a reorder_sections ninja rule that runs python tools/reorder-object-sections.py <module>/symbols.txt <in.o> <out.o> on the unit's folded object. The tool sorts the object's .text and .rdata section headers by their primary symbol's address in symbols.txt, keeps unmatched sections in their original relative order, remaps symbol and COMDAT-association section indices, and copies section data and relocations without changes. configure.py sets reorder_sections=True on Lionhead/LHLog/ver4.0/LHGenLog.cpp and LHVersion.cpp."
-  consequence: "A compiled MSVC 7.0 unit whose compiler emission order differs from the target can still be linked from source when its functions and read-only data are sorted to the target order; the optional fold step runs before the reorder, so the reorder sees the folded object."
+  statement: "Object option reorder_sections=True adds a reorder_sections ninja rule that runs python tools/reorder-object-sections.py <module>/symbols.txt <in.o> <out.o> --splits <splits.txt> --unit <unit> on the unit's folded object. The tool restricts target symbols to that unit's .text/.rdata ranges, ranks sections by the first real symbol's target address minus its section offset (so a vftable section whose symbol is at +4 still ranks at its locator slot), keeps unmatched sections in their original relative order, remaps symbol and COMDAT-association section indices, and copies section data and relocations without changes. configure.py sets reorder_sections=True on Lionhead/LHLog/ver4.0/LHGenLog.cpp, LHVersion.cpp and Black/villagernames.cpp."
+  consequence: "A compiled unit whose compiler section emission order differs from the target can still be linked from source when its functions and read-only data are sorted to the target order; the splits/unit filter avoids misranking duplicate local symbol names such as _CellSize, and the optional fold step runs before the reorder, so the reorder sees the folded object."
   sources:
     - "tools/reorder-object-sections.py"
     - "tools/project.py (Object option, reorder_sections rule, build edge after fold)"
     - "configure.py (LHGenLog.cpp and LHVersion.cpp Object options)"
-    - ".ai/core-log.md entry 6"
-  verification: "Verified 2026-12-17 on BW1W120 and BW1W130: ninja build/BW1W120/ok and build/BW1W130/ok both report 16 files OK after removing the stale fold objects and regenerating them through the new reorder edge."
+    - ".ai/core-log.md entries 6 and 11"
+  verification: "Verified 2026-12-17 on BW1W120 and BW1W130: ninja build/BW1W120/ok and build/BW1W130/ok both report 16 files OK after removing the stale fold objects and regenerating them through the new reorder edge. Revised 2026-12-17 (core-log entry 11): the rule now passes --splits/--unit and ranks by the first symbol with its section offset subtracted; re-verified on 1.20/1.30 including LHGenLog/LHVersion and villagernames."
 
 - record_id: COMP-004
   topic_id: COMP
@@ -253,6 +255,23 @@ COMP-008: "VillagerCivic needs VillagerCivicThousand/ClearAreaSearchStep declara
     - "tools/mark-shared-comdats.py"
     - ".ai/core-log.md entry 10"
   verification: "Verified 2026-12-17 with decomp-diff section/object comparisons and ninja build/BW1W120/ok and build/BW1W130/ok (16 files OK each) after VillagerCivic was set to Matching."
+
+- record_id: COMP-009
+  topic_id: COMP
+  title: "villagernames needs reorder_sections to place its vftable COMDAT before plain _CellSize"
+  status: VERIFIED
+  verified_date: 2026-12-17
+  statement: "The target villagernames linked .rdata has `??_7VillagerName@@6B@` at 0x0099A9BC (with its locator slot at 0x0099A9B8) before `_CellSize` at 0x0099A9C0. The compiled object emits the plain `.rdata` `_CellSize` section before the vftable COMDAT, so a direct link puts CellSize first and shifts the vftable relocation by 4 bytes (first difference at 0x00762862 in 1.20). `Black/villagernames.cpp` is set to Matching with `reorder_sections=True`; `tools/reorder-object-sections.py` now ranks sections by the first real symbol's target address minus its section offset and filters target addresses with the unit's splits ranges, which handles the +4 vftable symbol and duplicate local names like `_CellSize`. The 1.30 target also has four SafeDisc padding runs in the unit (`0x007675F1`, `0x00767678`, `0x00767747`, `0x00767B99`) restored by `config/BW1W130/padding.txt`."
+  consequence: "villagernames is Matching in configure.py with reorder_sections=True; the reorder rule passes splits/unit so duplicate local symbol names resolve to this unit's address, and 1.30 needs the villagernames padding rows. The first real symbol (not only value-0 symbols) with its offset subtracted is the general ranking for sections whose first symbol sits after a prefix such as a vftable locator."
+  sources:
+    - "src/Black/villagernames.cpp"
+    - "config/BW1W120/symbols.txt, config/BW1W130/symbols.txt, config/BW1W130/padding.txt"
+    - "config/BW1W120/splits.txt, config/BW1W130/splits.txt"
+    - "tools/reorder-object-sections.py, tools/project.py"
+    - "docs/msvc7_lhlog_order.md"
+    - ".ai/core-log.md entry 11"
+  verification: "Verified 2026-12-17 with decomp-diff object comparisons, a 1.20 link trial showing the 0x00762862 vftable relocation shift before reorder, then ninja build/BW1W120/ok and build/BW1W130/ok both reporting 16 files OK after the reorder change and 1.30 padding rows."
+
 
 ---
 

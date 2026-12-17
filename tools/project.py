@@ -1141,7 +1141,7 @@ def generate_build_ninja(
         n.comment("Reorder a recompiled unit's .text and .rdata sections to the target symbol address order")
         n.rule(
             name="reorder_sections",
-            command=f"$python tools/reorder-object-sections.py $symbols $in $out",
+            command=f"$python tools/reorder-object-sections.py $symbols $in $out --splits $splits --unit $unit",
             description="REORDER $out",
         )
         n.newline()
@@ -1901,13 +1901,18 @@ def generate_build_ninja(
                     if link_step.module_id != 0:
                         config_dir = config_dir / link_step.name
                     symbols_path = config_dir / "symbols.txt"
+                    splits_path = config_dir / "splits.txt"
                     reordered = built_obj_path.with_suffix(".reordered.o")
                     n.build(
                         outputs=reordered,
                         rule="reorder_sections",
                         inputs=built_obj_path,
-                        implicit=[symbols_path],
-                        variables={"symbols": serialize_path(symbols_path)},
+                        implicit=[symbols_path, splits_path],
+                        variables={
+                            "symbols": serialize_path(symbols_path),
+                            "splits": serialize_path(splits_path),
+                            "unit": obj.name,
+                        },
                     )
                     built_obj_path = reordered
                 # Use the source-built object

@@ -13,9 +13,14 @@ object, so the target DLL is reproduced by sorting the compiled object's `.text`
 `.rdata` section headers to the target symbol address order. This is what the
 `reorder_sections=True` option on those two units does: after `dtk coff fold` runs,
 `tools/project.py` invokes `tools/reorder-object-sections.py` with the module's
-`symbols.txt`. The tool moves only section headers; section data, relocations and
+`symbols.txt`, `splits.txt` and unit name, so target addresses are restricted to that
+unit's `.text`/`.rdata` ranges and repeated local symbol names such as `_CellSize` are
+disambiguated. The tool ranks a section by its first real symbol's target address
+minus the symbol's section offset (needed for vftable sections whose symbol sits at +4
+behind the locator slot). It moves only section headers; section data, relocations and
 symbols stay put, and section indices in symbols and COMDAT association records are
-remapped.
+remapped. `Black/villagernames.cpp` uses the same option so its `??_7VillagerName@@6B@`
+vftable COMDAT precedes the unit's plain `.rdata` `_CellSize` in the linked image.
 
 Two details matter:
 
