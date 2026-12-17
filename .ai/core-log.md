@@ -214,3 +214,36 @@ Turn to the TinyCreature reference questions: determine how the original engine 
 - User Test: N/A
 
 ---
+
+## 8 COMMIT Unreleased 2026-12-17T11:41:06-07:00
+
+#### Coming From:
+
+Unreleased 5b194f62
+
+#### Purpose:
+
+Make the remaining NonMatching LHLog unit, LogUtils, match the original binaries by reproducing the MSVC 7.0 register allocation of RegistryRetrieveVal.
+
+#### Outcome:
+
+RegistryRetrieveVal in `src/Lionhead/LHLog/ver4.0/LogUtils.cpp` differed from the target only in register allocation: with a plain `unsigned long bufferSize`, MSVC 7.0 kept it in `ebx` across the enumeration loop and saved `ebx` at function entry, while the target reloads `bufferSize` from its stack slot and saves `ebx` after the early return. Declaring it `volatile unsigned long bufferSize` makes the compiled function byte-identical to the target object, and all 21 target LogUtils functions match. LogUtils is now set to `Matching` in `configure.py`; `ninja build/BW1W120/ok` and `ninja build/BW1W130/ok` both report `16 files OK`, and all LHLog units are Matching in 1.20 and 1.30. The 1.00, 1.10 and Creature Isle builds were not testable here because their original LHLogR.dll files are not present. `docs/msvc7_lhlog_order.md` and `docs/msvc6_pch.md` were updated with the LogUtils result, and `.ai/core-reference.md` gained COMP-005 and revised COMP-002 and TOOL-001. The core-syntax audit re-read `.ai/core.md` and `.ai/core-syntax.md`, inspected the complete `.ai/` diff, confirmed `.ai/core.md` was unchanged, validated entry 8's six sections, Status values and trailing `---`, and confirmed the log has 8 of 100 entries.
+
+#### Next Steps:
+
+Verify the 1.00, 1.10 and Creature Isle builds for the LogUtils volatile change when their original DLLs are available, and continue with the next NonMatching unit.
+
+#### Files Modified:
+
+- configure.py
+- docs/msvc6_pch.md
+- docs/msvc7_lhlog_order.md
+- src/Lionhead/LHLog/ver4.0/LogUtils.cpp
+
+#### Status:
+
+- Build: PASS
+- Deployment: N/A
+- User Test: N/A
+
+---

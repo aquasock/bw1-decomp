@@ -76,6 +76,7 @@ rules:
 | How do LHGenLog/LHVersion link from their compiled objects after the PCH fix? | COMP | COMP-003 |
 | Can the whole Linux build run under Wine instead of wibo, and how does a Wine cl_dir unit work? | TOOL | TOOL-002 |
 | Does /YX under Wine fix the pch=False exception units? | COMP | COMP-004 |
+| Why does RegistryRetrieveVal in LogUtils match only with volatile bufferSize under MSVC 7.0? | COMP | COMP-005 |
 
 ---
 
@@ -89,6 +90,7 @@ COMP-003: "MSVC 7.0 compiles LHGenLog/LHVersion sections out of target order; re
 TOOL-002: "configure.py --wrapper wine builds BW1W120 and BW1W130 matching (16 files OK each); project.py runs cl_dir units under Wine with a POSIX shell cd (cl_cwd), since Wine has no working-directory option"
 COMP-004: "Wine runs MSVC 6.5 /YX, but standalone /YX compiles of the pch=False NonMatching units give the same hash-order static layout as a compile without the PCH, not their target layouts"
 TOOL-003: "tools/reorder-object-sections.py and the project.py reorder_sections option sort a compiled COFF object's .text and .rdata sections to symbols.txt address order after the fold step"
+COMP-005: "RegistryRetrieveVal's volatile bufferSize fixes its MSVC 7.0 register allocation and makes LogUtils Matching in BW1W120 and BW1W130"
 ```
 
 ---
@@ -115,12 +117,12 @@ TOOL-003: "tools/reorder-object-sections.py and the project.py reorder_sections 
   status: VERIFIED
   verified_date: 2026-12-17
   statement: "For Lionhead/LHLog/ver4.0/LHAssert.cpp compiled as MSVC 7.0, compiling with /Yc-developed LHLogPCH.pch and /FILHLogPCH.h /YuLHLogPCH.h places uninitialised statics in .bss at the offsets in config/BW1W120/LHLog/symbols.txt: _Forced at +0x0, LHAssertIgnoreAllAsserts at +0x4, IgnoreNonLibraryAsserts +0x8, IgnoreLibraryAsserts +0xc, ExitPressed +0x10, DebugPressed +0x14, AssertDebugStack +0x18, LHAssertCustomDraw +0x401c through AssertLockInitialised +0x406c. Without /Yu the same unit emitted the name-hash order and LHLog.dll failed its hash with 55 differing bytes in 23 ranges. With the PCH enabled and LHAssert flipped to Matching, ninja build/BW1W120/ok and ninja build/BW1W130/ok both report 16 files OK."
-  consequence: "The LHLog units in 1.20 and 1.30 should use lhlog_pch like the 1.10 MSVC 6 build. LHAssert, LHGenLog and LHVersion are Matching in both versions; LogUtils is the only remaining NonMatching LHLog unit."
+  consequence: "The LHLog units in 1.20 and 1.30 should use lhlog_pch like the 1.10 MSVC 6 build. LHAssert, LHGenLog, LHVersion and LogUtils are Matching in both versions; all LHLog units are Matching."
   sources:
     - "config/BW1W120/LHLog/symbols.txt (0x1001ED80..0x10022DEC layout)"
     - "tools/project.py and configure.py changes from core-log entry 2"
     - ".ai/core-log.md entry 2"
-  verification: "Verified 2026-12-17 by object symbol tables, ninja build/BW1W120/ok (16 files OK, runblack.exe bccccbd3...) and ninja build/BW1W130/ok (16 files OK, runblack.exe 46ce1c49...); decomp-regress report refreshed and LHAssert complete_code/complete_data 0 -> 100%. Revised 2026-12-17 (core-log entry 7): COMP-003's section reorder made LHGenLog and LHVersion Matching, leaving only LogUtils NonMatching in LHLog."
+  verification: "Verified 2026-12-17 by object symbol tables, ninja build/BW1W120/ok (16 files OK, runblack.exe bccccbd3...) and ninja build/BW1W130/ok (16 files OK, runblack.exe 46ce1c49...); decomp-regress report refreshed and LHAssert complete_code/complete_data 0 -> 100%. Revised 2026-12-17 (core-log entry 7): COMP-003's section reorder made LHGenLog and LHVersion Matching, leaving only LogUtils NonMatching in LHLog. Revised 2026-12-17 (core-log entry 8): COMP-005's volatile bufferSize fix made LogUtils Matching; all LHLog units are Matching."
 
 - record_id: COMP-003
   topic_id: COMP
@@ -142,7 +144,7 @@ TOOL-003: "tools/reorder-object-sections.py and the project.py reorder_sections 
   status: VERIFIED
   verified_date: 2026-12-17
   statement: "MSVC 7.0's c2.dll reopens the PCH file through the canonical path kept by c1xx; with CL6_MAP that becomes the original tree's C:\\Black path, and wibo/wine fail to open it (CreateFileA filename c:\\black\\build\\bw1w120\\src\\lionhead\\lhlog\\ver4.0\\lhlogpch.pch -> ENOENT). Adding a CL6_MAP pair mapping the PCH output file path to itself as a Z: host path makes the PCH build under Wine and the /Yu unit compile under wibo succeed. tools/project.py passes cl_pch_wrapper for the PCH edge, permits PCH with cl_dir (adding /FI, /Yu and a cl_up-relative /Fp after the dir-cflags rewrite), and adds the per-unit PCH-file CL6_MAP override for cl6+cl_dir+PCH units."
-  consequence: "MSVC 7.0 LHLog units can build from within their directory with /Yu; future 1.20/1.30 MSVC 7.0 PCH users must keep the Wine PCH wrapper and the PCH-file CL6_MAP pair. LHLog's only remaining NonMatching unit is LogUtils."
+  consequence: "MSVC 7.0 LHLog units can build from within their directory with /Yu; future 1.20/1.30 MSVC 7.0 PCH users must keep the Wine PCH wrapper and the PCH-file CL6_MAP pair. All LHLog units are Matching in 1.20 and 1.30."
   sources:
     - "tools/project.py (cl_pch rule, pch variables, cl_dir branch, cl6_overrides PCH path)"
     - "configure.py (PrecompiledHeader wrapper parameter, lhlog_pch)"
@@ -188,6 +190,19 @@ TOOL-003: "tools/reorder-object-sections.py and the project.py reorder_sections 
     - "docs/msvc6_pch.md sections 4 and /Yc paragraph"
     - "MSVC 6.5 cl.exe /YX local Wine compiles compared with target objects on 2026-12-17, .ai/core-log.md entry 4"
   verification: "Verified 2026-12-17 by comparing COFF .bss and .text symbol order of the /YX objects against build/BW1W120/obj/Black/<Unit>.o and the current build/BW1W120/src/Black/<Unit>.o; no trial flip was attempted because no layout matched."
+
+- record_id: COMP-005
+  topic_id: COMP
+  title: "RegistryRetrieveVal matches in MSVC 7.0 only with volatile bufferSize"
+  status: VERIFIED
+  verified_date: 2026-12-17
+  statement: "In Lionhead/LHLog/ver4.0/LogUtils.cpp, MSVC 7.0 (cl 13.00.9466, /O2 /Og /Ob1 /MT /Z7 /GX with the LHLogPCH precompiled header) compiles RegistryRetrieveVal at 96.4% when bufferSize is a plain unsigned long: the compiler keeps bufferSize in ebx across the enumeration loop, saves ebx at function entry, swaps the bufferSize/index stack slots, and differs from the target in 36 bytes of register allocation. Declaring bufferSize as `volatile unsigned long` makes the compiled function byte-identical to the target object: the loop reloads bufferSize from its stack slot at the loop header, ebx is saved after the early return, and all 21 target LogUtils functions match. No other function in the unit changed, and the 1.00/1.10/Creature Isle builds were not testable here because their original LHLogR.dll files are not present."
+  consequence: "LogUtils.cpp now declares `volatile unsigned long bufferSize = *val_size;` and LogUtils is Matching in configure.py; with it ninja build/BW1W120/ok and build/BW1W130/ok both report 16 files OK. Treat volatile here as the source level that reproduces the original register allocation, not as a semantic requirement."
+  sources:
+    - "src/Lionhead/LHLog/ver4.0/LogUtils.cpp (RegistryRetrieveVal bufferSize declaration)"
+    - "build/BW1W120/LHLog/obj/Lionhead/LHLog/ver4.0/LogUtils.o target object and build/BW1W120/src/Lionhead/LHLog/ver4.0/LogUtils.o compiled object"
+    - ".ai/core-log.md entry 8"
+  verification: "Verified 2026-12-17 by compiling LogUtils with the build's MSVC 7.0 command, comparing RegistryRetrieveVal section bytes with the target object for plain and volatile bufferSize, and then running ninja build/BW1W120/ok and build/BW1W130/ok (16 files OK each) with LogUtils set to Matching."
 ```
 
 ---

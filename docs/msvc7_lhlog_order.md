@@ -35,3 +35,12 @@ With both changes, `LHGenLog` and `LHVersion` are `Matching` in `configure.py`, 
 (LHLog.dll SHA-1 `3c42f20350da2c54eb1ba0a61829b94d9883669a` for 1.20).
 The 1.00/1.10/Creature Isle builds were not testable here because their original
 DLLs are not in `orig/`.
+
+## LogUtils
+
+After LHGenLog and LHVersion, `LogUtils.cpp` was the last NonMatching LHLog unit. Its
+`RegistryRetrieveVal` differed only in register allocation: MSVC 7.0 kept `bufferSize` in
+`ebx` across the loop, saved `ebx` at function entry and swapped the `bufferSize`/`index`
+stack slots. Declaring `bufferSize` as `volatile unsigned long` reproduces the target
+object's code exactly (the loop reloads it from its stack slot and `ebx` is saved after the
+early return), so `LogUtils` is now `Matching` in both BW1W120 and BW1W130.
