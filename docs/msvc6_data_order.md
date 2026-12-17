@@ -65,3 +65,16 @@ Compare the extracted object's `.bss` symbol table with the compiled one
 (`tools/decomp_binary.py`'s `Coff` gives section index, value and name) and the
 function order of both `.text` symbol lists; `tools/decomp-diff.py --sections`
 cannot show either. A linked unit must also pass `ninja` (`build.sha1`).
+
+## Link padding before a unit's `.bss` [measured]
+
+A unit's `.bss` can need padding at its start in the linked image that its own symbols do not
+describe. BW1W120 `Black/GJSpline.cpp` has `_OneOverLogHalf` at `0x00D066C8`, but the preceding
+`Black/GJProperty.cpp` bss symbols end at `0x00D066C4`: the target image inserts 4 bytes of
+alignment padding before GJSpline's 8-byte-aligned bss slot. The compiled GJSpline object's bss
+section is only 4-byte aligned (all its symbols are 4 bytes), so lld-link starts it at
+`0x00D066C4` and fails the hash. Adding an unreferenced uninitialised `static int AlignmentPad;`
+before the used statics makes the compiler reserve a 4-byte unnamed slot at the start of the
+unit's `.bss` (OneOverLogHalf moves to +4, the unit size grows from 16 to 20 bytes), which
+reproduces the target padding at the front without introducing a symbol into the image; the
+same 4-byte gap exists in 1.00, 1.10, 1.30 and Creature Isle.

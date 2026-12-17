@@ -361,3 +361,36 @@ Run full BW1W100, BW1W110 and BW1WCI builds when their remaining original files 
 - User Test: N/A
 
 ---
+
+## 12 COMMIT Unreleased 2026-12-17T15:14:57-07:00
+
+#### Coming From:
+
+Unreleased b91572cb
+
+#### Purpose:
+
+Close the GJSpline unit by recreating the 4-byte link alignment padding before its .bss and restoring its 1.30 padding runs.
+
+#### Outcome:
+
+Made `Black/GJSpline.cpp` Matching by adding the unreferenced uninitialised `static int AlignmentPad;` before the existing statics. The compiled object's `.bss` was only 4-byte aligned (all its symbols are 4 bytes), while the target's previous unit ends 4 bytes before the 8-byte-aligned GJSpline .bss slot (for example 0x00D066C4 vs 0x00D066C8 in 1.20), causing the `_OneOverLogHalf` store to link to the wrong address. The uninitialised static reserves an unnamed 4-byte slot at offset 0 of the unit's .bss, moving `_OneOverLogHalf` to +4 and the other three symbols to +8/+12/+16 (20 bytes) so the linked addresses match. Added six BW1W130 padding_bytes rows for the unit's text gaps (0x005935D7, 0x005936B1, 0x005938B6, 0x005939E2, 0x00593CAA, 0x00593DA8). Final `ninja build/BW1W120/ok` and `ninja build/BW1W130/ok` both report `16 files OK`. The same 4-byte gap before GJSpline's .bss exists in all five versions' symbol/split data, though full 1.00/1.10/Creature Isle executable builds remain unrun because their original executables are absent. Documented the padding technique in `docs/msvc6_data_order.md`, added COMP-010 and updated the routing index in `.ai/core-reference.md`; the core-syntax audit re-read `.ai/core.md` and `.ai/core-syntax.md`, inspected the complete `.ai/` diff, confirmed `.ai/core.md` was unchanged, validated entry 12's six sections, Status values and trailing `---`, and confirmed the log has 12 of 100 entries.
+
+#### Next Steps:
+
+Run full BW1W100, BW1W110 and BW1WCI builds when their remaining original files are available to confirm the GJSpline bss pad and padding rows in those versions, then continue with the next NonMatching unit.
+
+#### Files Modified:
+
+- config/BW1W130/padding.txt
+- configure.py
+- docs/msvc6_data_order.md
+- src/Black/GJSpline.cpp
+
+#### Status:
+
+- Build: PASS
+- Deployment: N/A
+- User Test: N/A
+
+---

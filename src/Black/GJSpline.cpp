@@ -14,6 +14,7 @@
 #include <Lionhead/LH3DLib/development/LHMatrix.h>
 #include <Lionhead/LH3DLib/development/LHPoint.h>
 
+static int AlignmentPad;
 static int Unused = 0;
 
 #define SPLINE_NATURAL_BOUNDARY 0.99e30

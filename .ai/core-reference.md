@@ -79,6 +79,7 @@ rules:
 | Why do the 1.00/1.10/Creature Isle LHLog builds need extra symbol/fold/compiler fixes? | COMP | COMP-006 |
 | How does RegistryRetrieveVal in LogUtils match all five versions? | COMP | COMP-005 |
 | Why does villagernames need reorder_sections and how does the reorder tool handle it? | COMP | COMP-009 |
+| How does GJSpline reproduce the 4-byte link padding before its .bss? | COMP | COMP-010 |
 
 ---
 
@@ -97,6 +98,7 @@ COMP-006: "1.00/1.10/Creature Isle LHLog builds need VC6 SP4 symbol names, LHLog
 COMP-007: "ScriptMisc has an unnamed 4-byte .bss slot from an unreferenced UnusedStatic, and 1.30 needs a call_rel32 padding row for its matched object"
 COMP-008: "VillagerCivic needs VillagerCivicThousand/ClearAreaSearchStep declaration order before GameTimeConstants.h, the VillagerCivicThousand and BuildingSiteFootpathDistance symbols.txt names, and shared COMDAT marks to match"
 COMP-009: "villagernames matches with reorder_sections: the vftable COMDAT (+4 symbol) must precede the plain _CellSize .rdata; reorder-object-sections.py now filters target addresses by splits/unit and subtracts the symbol offset, and 1.30 needs four padding_bytes rows"
+COMP-010: "GJSpline needs a 4-byte unnamed .bss slot before its symbols to recreate the link alignment padding (OneOverLogHalf at +4, total 20 bytes) and six 1.30 padding_bytes rows; then it matches"
 ```
 
 ---
@@ -272,6 +274,21 @@ COMP-009: "villagernames matches with reorder_sections: the vftable COMDAT (+4 s
     - ".ai/core-log.md entry 11"
   verification: "Verified 2026-12-17 with decomp-diff object comparisons, a 1.20 link trial showing the 0x00762862 vftable relocation shift before reorder, then ninja build/BW1W120/ok and build/BW1W130/ok both reporting 16 files OK after the reorder change and 1.30 padding rows."
 
+
+- record_id: COMP-010
+  topic_id: COMP
+  title: "GJSpline reproduces the 4-byte link padding before its .bss with an unreferenced uninitialised static"
+  status: VERIFIED
+  verified_date: 2026-12-17
+  statement: "In the target image the preceding GJProperty bss symbols end 4 bytes before Black/GJSpline.cpp's bss start (for example 0x00D066C4 vs 0x00D066C8 in 1.20, with the same gap in 1.00/1.10/1.30/Creature Isle) because the GJSpline slot is 8-byte aligned. The compiled GJSpline object's `.bss` contains only 4-byte symbols so its section is 4-byte aligned, lld-link starts it without the 4-byte pad, and the first relocation difference is the `_OneOverLogHalf` store at 0x00590000 (0x00D066C4 instead of 0x00D066C8). Declaring `static int AlignmentPad;` (uninitialised, unreferenced) before `static int Unused = 0;` makes the compiler reserve an unnamed 4-byte .bss slot at offset 0, placing `_OneOverLogHalf` at +4 and the other three symbols at +8/+12/+16 for a 20-byte section; after the link padding this gives all target addresses. The 1.30 target also has six text padding runs in the unit (0x005935D7, 0x005936B1, 0x005938B6, 0x005939E2, 0x00593CAA, 0x00593DA8) restored by config/BW1W130/padding.txt."
+  consequence: "GJSpline is Matching in configure.py; keep the AlignmentPad declaration ahead of the used statics and the six BW1W130 padding rows. An unreferenced uninitialised static gives a unit's bss section a reserved unnamed slot without adding a symbol to the image; this is the source-level way to reproduce link-time bss alignment padding."
+  sources:
+    - "src/Black/GJSpline.cpp"
+    - "config/BW1W120/symbols.txt, config/BW1W120/splits.txt, config/BW1W130/symbols.txt, config/BW1W130/splits.txt"
+    - "config/BW1W130/padding.txt"
+    - "docs/msvc6_data_order.md"
+    - ".ai/core-log.md entry 12"
+  verification: "Verified 2026-12-17 by compiling GJSpline and checking the bss symbol offsets (OneOverLogHalf +4, Unused +8, materials +12/+16) and by ninja build/BW1W120/ok and ninja build/BW1W130/ok both reporting 16 files OK; the same 4-byte gap was checked in the symbol/split ranges of all five versions."
 
 ---
 
