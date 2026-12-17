@@ -183,3 +183,34 @@ Evaluate the remaining NonMatching LHLog unit, LogUtils, and verify whether the 
 - User Test: N/A
 
 ---
+
+## 7 COMMIT Unreleased 2026-12-17T11:33:44-07:00
+
+#### Coming From:
+
+Unreleased 1149b8c4
+
+#### Purpose:
+
+Bring the repository documentation up to date after the MSVC 7.0 LHLog work and the upstream rebase, and record the project's attribution policy.
+
+#### Outcome:
+
+Updated `README.md` with the complete documentation index, the upstream `openblack/bw1-decomp` reference and contributor credit link, and a credits and attribution section stating that all decompilation credit belongs to the original project's authors and contributors and that this checkout and its maintainer claim no separate credit. Updated `docs/msvc6_pch.md` to cross-reference the MSVC 7.0 LHGenLog/LHVersion section-order note and to distinguish its historical PCH result table from the current Matching status of LHAssert, LHGenLog and LHVersion, with both full matching builds reporting 16 files OK. Revised `.ai/core-reference.md` COMP-002 to remove the stale statement that LHGenLog and LHVersion remain NonMatching, leaving LogUtils as the only NonMatching LHLog unit. Verified every local README documentation link exists. The core-syntax audit re-read `.ai/core.md` and `.ai/core-syntax.md`, inspected the complete `.ai/` diff, confirmed `.ai/core.md` was unchanged, validated entry 7's six sections, Status values and trailing `---`, and confirmed the log has 7 of 100 entries. No build or source changes were made in this documentation cycle.
+
+#### Next Steps:
+
+Turn to the TinyCreature reference questions: determine how the original engine performs graphics LOD selection and document how the creature AI works, starting from the decompiled sources and symbols now available.
+
+#### Files Modified:
+
+- README.md
+- docs/msvc6_pch.md
+
+#### Status:
+
+- Build: N/A
+- Deployment: N/A
+- User Test: N/A
+
+---

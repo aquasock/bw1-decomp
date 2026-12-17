@@ -115,12 +115,12 @@ TOOL-003: "tools/reorder-object-sections.py and the project.py reorder_sections 
   status: VERIFIED
   verified_date: 2026-12-17
   statement: "For Lionhead/LHLog/ver4.0/LHAssert.cpp compiled as MSVC 7.0, compiling with /Yc-developed LHLogPCH.pch and /FILHLogPCH.h /YuLHLogPCH.h places uninitialised statics in .bss at the offsets in config/BW1W120/LHLog/symbols.txt: _Forced at +0x0, LHAssertIgnoreAllAsserts at +0x4, IgnoreNonLibraryAsserts +0x8, IgnoreLibraryAsserts +0xc, ExitPressed +0x10, DebugPressed +0x14, AssertDebugStack +0x18, LHAssertCustomDraw +0x401c through AssertLockInitialised +0x406c. Without /Yu the same unit emitted the name-hash order and LHLog.dll failed its hash with 55 differing bytes in 23 ranges. With the PCH enabled and LHAssert flipped to Matching, ninja build/BW1W120/ok and ninja build/BW1W130/ok both report 16 files OK."
-  consequence: "The LHLog units in 1.20 and 1.30 should use lhlog_pch like the 1.10 MSVC 6 build; LHAssert is Matching in both versions. The remaining NonMatching LHLog units (LHGenLog, LHVersion, LogUtils) can be evaluated against their PCH-built objects next."
+  consequence: "The LHLog units in 1.20 and 1.30 should use lhlog_pch like the 1.10 MSVC 6 build. LHAssert, LHGenLog and LHVersion are Matching in both versions; LogUtils is the only remaining NonMatching LHLog unit."
   sources:
     - "config/BW1W120/LHLog/symbols.txt (0x1001ED80..0x10022DEC layout)"
     - "tools/project.py and configure.py changes from core-log entry 2"
     - ".ai/core-log.md entry 2"
-  verification: "Verified 2026-12-17 by object symbol tables, ninja build/BW1W120/ok (16 files OK, runblack.exe bccccbd3...) and ninja build/BW1W130/ok (16 files OK, runblack.exe 46ce1c49...); decomp-regress report refreshed and LHAssert complete_code/complete_data 0 -> 100%."
+  verification: "Verified 2026-12-17 by object symbol tables, ninja build/BW1W120/ok (16 files OK, runblack.exe bccccbd3...) and ninja build/BW1W130/ok (16 files OK, runblack.exe 46ce1c49...); decomp-regress report refreshed and LHAssert complete_code/complete_data 0 -> 100%. Revised 2026-12-17 (core-log entry 7): COMP-003's section reorder made LHGenLog and LHVersion Matching, leaving only LogUtils NonMatching in LHLog."
 
 - record_id: COMP-003
   topic_id: COMP

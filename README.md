@@ -38,20 +38,31 @@ Documentation
 
 - [Dependencies](docs/dependencies.md)
 - [Getting Started](docs/getting_started.md)
+- [Reference sources](docs/reference_sources.md)
 - [`symbols.txt`](docs/symbols.md)
 - [`splits.txt`](docs/splits.md)
 - [GitHub Actions](docs/github_actions.md)
 - [Porting a version's config](docs/porting_versions.md)
+- [MSVC 6 precompiled headers](docs/msvc6_pch.md)
+- [MSVC 7.0 LHGenLog/LHVersion object order](docs/msvc7_lhlog_order.md)
+- [MSVC 6 COMDATs](docs/msvc6_comdat.md), [data order](docs/msvc6_data_order.md), [inliner](docs/msvc6_inliner.md), [operand order](docs/msvc6_operand_order.md), [passes](docs/msvc6_passes.md), [scheduler](docs/msvc6_scheduler.md), [symbol numbering](docs/msvc6_symbol_numbering.md), [matching tips](docs/msvc6_matching_tips.md)
+- [Differential testing](docs/differential_testing.md), [binary transformations](docs/transformations.md), [parallel builds](docs/parallel_builds.md), [villager states](docs/villager_states.md)
 
 References
 ----------
 
+- [openblack/bw1-decomp](https://github.com/openblack/bw1-decomp) — the original Black & White decompilation project; all authorship and credit for the decompilation belong to its authors and contributors ([contributors](https://github.com/openblack/bw1-decomp/graphs/contributors))
 - [openblack](https://github.com/openblack/openblack) (Open-source engine reimplementation)
 - [encounter/dtk-template](https://github.com/encounter/dtk-template) (Original GC/Wii project template this is based on)
 - [decomp-toolkit](https://github.com/openblack/decomp-toolkit) (Tooling — openblack fork)
 - [objdiff](https://github.com/encounter/objdiff) (Local diffing tool)
 - [decomp.me](https://decomp.me) (Collaborate on matches)
 - [decomp.dev](https://decomp.dev) (Decompilation progress hub and API)
+
+Credits and attribution
+-----------------------
+
+This repository is a working copy of [openblack/bw1-decomp](https://github.com/openblack/bw1-decomp). All decompilation work and review credit belongs to the original project's authors and contributors; no separate credit is claimed by this checkout or its maintainer. Changes kept here are intended for the same decompilation project and use the repository's [CC0 1.0 license](LICENSE).
 
 Features
 --------
