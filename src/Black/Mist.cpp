@@ -29,3 +29,8 @@ bool32_t Mist::Save(GameOSFile& file)
 	}
 	return false;
 }
+
+void Mist::ResolveLoad()
+{
+	CallVirtualFunctionsForCreation(Pos);
+}
