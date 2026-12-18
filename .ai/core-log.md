@@ -433,3 +433,33 @@ Run the 1.00, 1.10 and Creature Isle executable builds when their remaining orig
 - User Test: N/A
 
 ---
+
+## 14 COMMIT Unreleased 2026-12-17T19:07:28-07:00
+
+#### Coming From:
+
+Unreleased c4b01b5e
+
+#### Purpose:
+
+Record an end-of-day handoff entry describing the current decompilation state, completed work, parked work and next steps for the next agent.
+
+#### Outcome:
+
+The local `main` branch is at `c4b01b5e` on `fork` (`https://github.com/aquasock/bw1-decomp.git`), 20 commits ahead of `origin/main` (`e1f35aff`) and 0 behind; the working tree is clean. This session closed six units to `Matching`: `Black/ScriptMisc.cpp`, `Black/VillagerCivic.cpp`, `Lionhead/LHLog/ver4.0/LogUtils.cpp`, `Black/villagernames.cpp`, `Black/GJSpline.cpp` and `Black/CreatureScript.cpp`, and repaired the `CreatureRoom::UpdateMouse` return type; supporting tools and docs were updated (`tools/reorder-object-sections.py` now accepts `--splits`/`--unit`, `tools/project.py` passes them, and `docs/msvc6_data_order.md`, `docs/msvc6_pch.md` and `docs/msvc7_lhlog_order.md` record the findings). The final verified builds are `ninja build/BW1W120/ok` and `ninja build/BW1W130/ok`, both reporting `16 files OK`; the latest `BW1W120` report is 72.31% matched code, 43.44% matched data, 1212/3085 complete units. `tools/check-tables.py`, `tools/check-symbols-order.py`, `git diff --check` and `tools/review-lint.py HEAD` pass cleanly, `.ai/core.md` was not modified, and the log has 14 of 100 entries. The `camerahelp` thread was investigated and parked: BW1W120 links byte-identical when its unit is set to `Matching`, but BW1W130 `CameraHelp::DrawMouse` sits at 98.0% because the original 1.30 compiler tail-merges five `CH_CLICKTYPE` blocks (GLOVE_INTERACT/PICK_UP/THROW, BOTH, MIDDLE) and uses swapped `ebx`/`ebp` registers; numerous source-shape, case-order, declaration-order, optimization-flag and compiler-version probes did not close it, so `Black/camerahelp.cpp` remains `NonMatching`. Full BW1W100, BW1W110 and BW1WCI executable builds remain unavailable locally because their decrypted originals are missing, although the version symbol/split/padding changes for this session's units were applied to all five versions. The core-syntax audit re-read `.ai/core.md` and `.ai/core-syntax.md`, inspected the complete `.ai/` diff, confirmed `.ai/core.md` was unchanged, validated entry 14's six sections, Status values and trailing `---`, and confirmed the log has 14 of 100 entries.
+
+#### Next Steps:
+
+On the next session, check `git fetch origin` and rebase onto upstream if it has moved, then resume unit work on untouched near-complete candidates such as `LivingStates`, `EditorIconStrip`, `PSysFlying` or `GlobalGameList`; optionally revisit `camerahelp` 1.30 `DrawMouse` tail-merging, and run the 1.00/1.10/Creature Isle executable builds when their remaining original files become available.
+
+#### Files Modified:
+
+None.
+
+#### Status:
+
+- Build: N/A
+- Deployment: N/A
+- User Test: N/A
+
+---
